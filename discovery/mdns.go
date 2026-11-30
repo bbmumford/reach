@@ -103,6 +103,9 @@ type MDNSDiscoverer struct {
 	port       int                                   // our mesh port for advertisement
 	cancel     context.CancelFunc
 	interval   time.Duration // query interval (default: 30s)
+	// serviceType is the mDNS service the node announces and browses (default
+	// MDNSServiceType).
+	serviceType string
 }
 
 // MDNSDiscovererOption configures an MDNSDiscoverer.
@@ -111,6 +114,12 @@ type MDNSDiscovererOption func(*MDNSDiscoverer)
 // WithMDNSTransport sets the platform-specific mDNS aether.
 func WithMDNSTransport(t MDNSTransport) MDNSDiscovererOption {
 	return func(d *MDNSDiscoverer) { d.transport = t }
+}
+
+// WithMDNSServiceType sets the mDNS service type the discoverer announces under
+// and browses for, so that meshes sharing a LAN each see only their own nodes.
+func WithMDNSServiceType(serviceType string) MDNSDiscovererOption {
+	return func(d *MDNSDiscoverer) { d.serviceType = serviceType }
 }
 
 // WithMDNSQueryInterval sets how often to query for mDNS peers.
@@ -130,13 +139,14 @@ func NewMDNSDiscoverer(
 	opts ...MDNSDiscovererOption,
 ) *MDNSDiscoverer {
 	d := &MDNSDiscoverer{
-		nodeID:     nodeID,
-		addresses:  addresses,
-		port:       port,
-		privateKey: privateKey,
-		publicKeys: publicKeyLookup,
-		discovered: make(map[string]MDNSPeer),
-		interval:   30 * time.Second,
+		nodeID:      nodeID,
+		addresses:   addresses,
+		port:        port,
+		privateKey:  privateKey,
+		publicKeys:  publicKeyLookup,
+		discovered:  make(map[string]MDNSPeer),
+		interval:    30 * time.Second,
+		serviceType: MDNSServiceType,
 	}
 	for _, opt := range opts {
 		opt(d)
@@ -161,8 +171,8 @@ func (d *MDNSDiscoverer) Announce(nodeID string, port int) error {
 	}
 
 	log.Printf("[MDNS] Advertising %s with %d addresses on port %d",
-		MDNSServiceType, len(d.addresses), port)
-	return d.transport.Advertise(MDNSServiceType, port, txtRecords)
+		d.serviceType, len(d.addresses), port)
+	return d.transport.Advertise(d.serviceType, port, txtRecords)
 }
 
 // Start begins mDNS advertisement and periodic peer discovery.
@@ -236,7 +246,7 @@ func (d *MDNSDiscoverer) queryPeers(ctx context.Context) {
 		return // no transport, nothing to query
 	}
 
-	results, err := d.transport.Browse(ctx, MDNSServiceType)
+	results, err := d.transport.Browse(ctx, d.serviceType)
 	if err != nil {
 		log.Printf("[MDNS] Browse failed: %v", err)
 		return
