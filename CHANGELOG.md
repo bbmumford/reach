@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/bbmumford/reach/compare/v0.1.0...v0.2.0) (2026-11-30)
+
+
+### Features
+
+* mDNS discovery runs over the IPv4 multicast group, and a discoverer names its own service type ([e7c51ea](https://github.com/bbmumford/reach/commit/e7c51ea11e7778470ea169eb3756510225a5bb7b))
+
 ## [0.1.0](https://github.com/bbmumford/reach/compare/v0.0.14...v0.1.0) (2026-11-28)
 
 
