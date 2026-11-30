@@ -144,7 +144,9 @@ func (t *UDPMDNSTransport) Browse(ctx context.Context, serviceType string) ([]MD
 	if err != nil {
 		return nil, fmt.Errorf("mdns: browse socket: %w", err)
 	}
-	defer conn.Close()
+	// The answers are read in full before Browse returns, so the socket's close
+	// changes nothing the call returns.
+	defer func() { _ = conn.Close() }()
 	deadline := time.Now().Add(t.window)
 	if d, ok := ctx.Deadline(); ok && d.Before(deadline) {
 		deadline = d
