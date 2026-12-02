@@ -878,7 +878,7 @@ const (
 // both announces (Kind=Announce; From==NodeID==publisher) and requests
 // (Kind=Request; NodeID=subject; From=requester).
 type freshnessPayload struct {
-	Kind   FreshnessKind `json:"k,omitempty"` // 0 = legacy-treated-as-announce
+	Kind   FreshnessKind `json:"k,omitempty"`
 	NodeID string        `json:"n"`           // subject (whom the message is about)
 	Digest string        `json:"d,omitempty"` // announce: current; request: requester's known digest
 	From   string        `json:"f,omitempty"` // sender (loop prevention)

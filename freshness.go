@@ -170,7 +170,7 @@ func (fc *FreshnessClient) onMessage(payload []byte) {
 		return
 	}
 	// Epoch guard for announces from a known publisher.
-	if (msg.Kind == FreshnessAnnounce || msg.Kind == 0) && msg.From == msg.NodeID && msg.Epoch > 0 {
+	if msg.Kind == FreshnessAnnounce && msg.From == msg.NodeID && msg.Epoch > 0 {
 		fc.mu.Lock()
 		last, ok := fc.peerEpochs[msg.NodeID]
 		if ok && msg.Epoch < last {
@@ -184,7 +184,7 @@ func (fc *FreshnessClient) onMessage(payload []byte) {
 	}
 
 	switch msg.Kind {
-	case FreshnessAnnounce, 0: // Kind=0 is legacy/unspecified — treat as announce
+	case FreshnessAnnounce:
 		_ = fc.tracker.Observe(payload)
 	case FreshnessRequest:
 		fc.handleRequest(msg)
@@ -371,8 +371,8 @@ type FreshnessTracker struct {
 }
 
 type freshnessEntry struct {
-	Digest    string
-	HLC       HLC
+	Digest     string
+	HLC        HLC
 	ObservedAt time.Time
 }
 
