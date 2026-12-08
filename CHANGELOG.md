@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.3.0](https://github.com/bbmumford/reach/compare/v0.2.0...v0.3.0) (2026-12-08)
+
+
+### ⚠ BREAKING CHANGES
+
+* ReachRecord.AddressSet and DeltaSchemaFlag are removed; Digest, DigestShort, ApplyDelta and DeltaEntry.Addr take or carry ledger.ReachAddress; DeltaUpdate is removed.
+
+### Bug Fixes
+
+* a reach record publishes one address list, and its deltas, digest and signature are over that list ([77e01ab](https://github.com/bbmumford/reach/commit/77e01ab935e8d0a94730faa8e5c5359d8692b73e))
+
 ## [0.2.0](https://github.com/bbmumford/reach/compare/v0.1.0...v0.2.0) (2026-11-30)
 
 
