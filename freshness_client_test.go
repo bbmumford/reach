@@ -9,6 +9,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	lad "github.com/bbmumford/ledger"
 )
 
 // inMemoryBus is a trivial FreshnessBus backed by in-process fan-out.
@@ -131,13 +133,13 @@ func TestFreshnessClient_AnnounceSuppressedWhenCacheHasMatchingDigest(t *testing
 	cache := newMapLookup()
 
 	// Seed the cache with a record whose address-set hashes to a known digest.
-	peerAddrs := []Address{
-		{Host: "1.1.1.1", Port: 9000, Proto: "udp", Scope: ScopePublic, Source: SrcSTUN},
+	peerAddrs := []lad.ReachAddress{
+		{Host: "1.1.1.1", Port: 9000, Proto: "udp", Scope: "public"},
 	}
 	peerDigest := Digest(peerAddrs)
 	peerRec := ReachRecord{
 		NodeID:        "peer1",
-		AddressSet:    peerAddrs,
+		Addresses:     peerAddrs,
 		SchemaVersion: SchemaVersion,
 	}
 	peerBody, _ := json.Marshal(&peerRec)

@@ -2,37 +2,50 @@
 
 package reach
 
-import "testing"
+import (
+	"testing"
+
+	lad "github.com/bbmumford/ledger"
+)
 
 func TestDigestStableUnderReorder(t *testing.T) {
-	a := []Address{
-		{Proto: "udp", Host: "1.2.3.4", Port: 41641, Scope: ScopePublic, Source: SrcDNS},
-		{Proto: "wss", Host: "node.example", Port: 443, Scope: ScopePublic, Source: SrcDNS},
+	a := []lad.ReachAddress{
+		{Proto: "udp", Host: "1.2.3.4", Port: 41641, Scope: "public"},
+		{Proto: "wss", Host: "node.example", Port: 443, Scope: "public"},
 	}
-	b := []Address{
-		{Proto: "wss", Host: "node.example", Port: 443, Scope: ScopePublic, Source: SrcDNS},
-		{Proto: "udp", Host: "1.2.3.4", Port: 41641, Scope: ScopePublic, Source: SrcDNS},
-	}
+	b := []lad.ReachAddress{a[1], a[0]}
 	if Digest(a) != Digest(b) {
 		t.Fatalf("Digest not stable under reorder")
 	}
 }
 
 func TestDigestChangesOnFieldChange(t *testing.T) {
-	base := []Address{{Proto: "udp", Host: "1.2.3.4", Port: 41641, Scope: ScopePublic, Source: SrcDNS}}
-	mutant := []Address{{Proto: "udp", Host: "1.2.3.5", Port: 41641, Scope: ScopePublic, Source: SrcDNS}}
-	if Digest(base) == Digest(mutant) {
-		t.Fatalf("Digest did not change when Host changed")
+	base := lad.ReachAddress{Proto: "udp", Host: "1.2.3.4", Port: 41641, Scope: "public"}
+	for name, m := range map[string]lad.ReachAddress{
+		"host":  {Proto: "udp", Host: "1.2.3.5", Port: 41641, Scope: "public"},
+		"port":  {Proto: "udp", Host: "1.2.3.4", Port: 41642, Scope: "public"},
+		"proto": {Proto: "tls", Host: "1.2.3.4", Port: 41641, Scope: "public"},
+		"scope": {Proto: "udp", Host: "1.2.3.4", Port: 41641, Scope: "private"},
+	} {
+		if Digest([]lad.ReachAddress{base}) == Digest([]lad.ReachAddress{m}) {
+			t.Errorf("Digest did not change when the %s changed", name)
+		}
 	}
 }
 
-func TestDigestIgnoresVolatileFields(t *testing.T) {
+// The published list carries no volatile discovery fields, so two discovered
+// sets that differ only in RTT, verification or first-seen time publish the
+// same list and the same digest.
+func TestPublishedDigestIgnoresVolatileFields(t *testing.T) {
 	now := nowForTest()
 	a := Address{Proto: "udp", Host: "1.2.3.4", Port: 41641, Scope: ScopePublic, Source: SrcDNS,
 		RTTMicros: 100, LastVerified: now, FirstSeen: now}
 	b := Address{Proto: "udp", Host: "1.2.3.4", Port: 41641, Scope: ScopePublic, Source: SrcDNS,
 		RTTMicros: 9999, LastVerified: now.Add(-10), FirstSeen: now.Add(-100)}
-	if Digest([]Address{a}) != Digest([]Address{b}) {
-		t.Fatalf("Digest should ignore volatile fields (RTT / LastVerified / FirstSeen)")
+	p := &Publisher{}
+	fa, _, _ := p.publishable([]Address{a})
+	fb, _, _ := p.publishable([]Address{b})
+	if Digest(fa) != Digest(fb) {
+		t.Fatalf("the published digest should ignore volatile fields (RTT / LastVerified / FirstSeen)")
 	}
 }

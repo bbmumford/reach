@@ -5,6 +5,8 @@ package reach
 import (
 	"testing"
 	"time"
+
+	lad "github.com/bbmumford/ledger"
 )
 
 // A hook built from the zero config verifies every record: an unsigned record,
@@ -47,12 +49,12 @@ func TestCacheHookZeroConfigRefusesAnUnsignedDelta(t *testing.T) {
 	owner := meshNodeID(ownerPub)
 	hook := NewCacheApplyHook(CacheHookConfig{})
 
-	unsigned := DeltaRecord{NodeID: owner, SchemaVersion: SchemaVersion | DeltaSchemaFlag, HLC: HLC{Wall: 1}, Epoch: 5, BaseDigest: "b"}
+	unsigned := DeltaRecord{NodeID: owner, SchemaVersion: SchemaVersion | lad.ReachDeltaSchemaFlag, HLC: HLC{Wall: 1}, Epoch: 5, BaseDigest: "b"}
 	if err := hook.Check(deltaLedgerRecord(t, unsigned)); err == nil {
 		t.Fatal("the zero config applied an unsigned delta")
 	}
 
-	genuine := DeltaRecord{NodeID: owner, SchemaVersion: SchemaVersion | DeltaSchemaFlag, HLC: HLC{Wall: 2}, Epoch: 5, BaseDigest: "b"}
+	genuine := DeltaRecord{NodeID: owner, SchemaVersion: SchemaVersion | lad.ReachDeltaSchemaFlag, HLC: HLC{Wall: 2}, Epoch: 5, BaseDigest: "b"}
 	signDelta(&genuine, ownerPriv)
 	if err := hook.Check(deltaLedgerRecord(t, genuine)); err != nil {
 		t.Fatalf("the zero config refused a delta its own NodeID's key signed: %v", err)

@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	lad "github.com/bbmumford/ledger"
 )
 
 // meshNodeID is the aether NodeID of pub, computed here from its definition
@@ -53,13 +55,13 @@ func TestVerifyDeltaRefusesADeltaSignedByAKeyThatIsNotItsNodeIDs(t *testing.T) {
 	_, attackerPriv := seededKey(4)
 	victim := meshNodeID(victimPub)
 
-	genuine := DeltaRecord{NodeID: victim, SchemaVersion: SchemaVersion | DeltaSchemaFlag, HLC: HLC{Wall: 1}, Epoch: 5, BaseDigest: "b"}
+	genuine := DeltaRecord{NodeID: victim, SchemaVersion: SchemaVersion | lad.ReachDeltaSchemaFlag, HLC: HLC{Wall: 1}, Epoch: 5, BaseDigest: "b"}
 	signDelta(&genuine, victimPriv)
 	if err := VerifyDelta(genuine); err != nil {
 		t.Fatalf("a delta signed by its own NodeID's key must verify: %v", err)
 	}
 
-	forged := DeltaRecord{NodeID: victim, SchemaVersion: SchemaVersion | DeltaSchemaFlag, HLC: HLC{Wall: 2}, Epoch: 1 << 40, BaseDigest: "b"}
+	forged := DeltaRecord{NodeID: victim, SchemaVersion: SchemaVersion | lad.ReachDeltaSchemaFlag, HLC: HLC{Wall: 2}, Epoch: 1 << 40, BaseDigest: "b"}
 	signDelta(&forged, attackerPriv)
 	if err := VerifyDelta(forged); !errors.Is(err, ErrNodeIDMismatch) {
 		t.Fatalf("a delta naming %s signed by another key: VerifyDelta = %v, want ErrNodeIDMismatch", victim, err)

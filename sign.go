@@ -7,10 +7,8 @@ import (
 	"encoding/binary"
 	"errors"
 	"sort"
-	"strconv"
 
 	"github.com/ORBTR/aether"
-	lad "github.com/bbmumford/ledger"
 )
 
 // ErrSignatureInvalid is returned by Verify when the signature does not match.
@@ -30,7 +28,8 @@ var ErrNodeIDMismatch = errors.New("reach: record NodeID does not derive from it
 // PubKey and Signature on rec.
 //
 // The canonical form includes NodeID, Partition, SchemaVersion, HLC, Epoch,
-// the sorted AddressSet digest, any Tombstone, and any EncryptedGroup fields.
+// the Digest of the published Addresses, any Tombstone, and any
+// EncryptedGroup fields.
 // It intentionally excludes Seq, UpdatedAt, and ExpiresAt — those are ledger
 // envelope concerns that can be refreshed without changing the record's
 // semantic identity.
@@ -123,11 +122,8 @@ func canonicalSignatureBytes(rec *ReachRecord) []byte {
 		buf = appendLenPrefixed(buf, []byte(rec.Metadata[k]))
 	}
 
-	// AddressSet digest (stable hash of enriched addresses)
-	buf = appendLenPrefixed(buf, []byte(Digest(rec.AddressSet)))
-
-	// Flat Addresses (legacy) — hashed too so a publisher can't desync them
-	buf = appendLenPrefixed(buf, []byte(flatAddrDigest(rec.Addresses)))
+	// The published address list, by its Digest
+	buf = appendLenPrefixed(buf, []byte(Digest(rec.Addresses)))
 
 	// Tombstone
 	if rec.Tombstone != nil {
@@ -164,23 +160,6 @@ func canonicalSignatureBytes(rec *ReachRecord) []byte {
 		buf = appendLenPrefixed(buf, []byte(c))
 	}
 	return buf
-}
-
-// flatAddrDigest produces a stable hash-input string for legacy ReachAddress
-// entries. Used to bind the legacy Addresses slice into the signature so a
-// downstream node can't re-serialise a record with different legacy content.
-func flatAddrDigest(addrs []lad.ReachAddress) string {
-	keys := make([]string, 0, len(addrs))
-	for _, a := range addrs {
-		keys = append(keys, a.Proto+"|"+a.Host+"|"+strconv.Itoa(a.Port)+"|"+a.Scope)
-	}
-	sort.Strings(keys)
-	var out []byte
-	for _, k := range keys {
-		out = append(out, k...)
-		out = append(out, 0)
-	}
-	return string(out)
 }
 
 func appendLenPrefixed(dst, data []byte) []byte {
@@ -251,7 +230,7 @@ func canonicalDeltaBytes(d *DeltaRecord) []byte {
 	for i, op := range d.Ops {
 		line := string(op.Op) + "|" + op.AddrKey
 		if op.Addr != nil {
-			line += "|" + op.Addr.Key() + "|" + strconv.FormatUint(uint64(op.Addr.Confidence), 10)
+			line += "|" + addrKey(*op.Addr)
 		}
 		ops[i] = line
 	}

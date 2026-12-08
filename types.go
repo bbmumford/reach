@@ -15,15 +15,15 @@ const SchemaVersion uint16 = 1
 
 // ReachRecord extends ledger.ReachRecord with publisher-authored fields.
 // It is marshaled as JSON into ledger.Record.Body when published, then
-// unmarshaled here when read back. The base ledger schema fields (Partition,
-// NodeID, Seq, Addresses, Region, UpdatedAt, ExpiresAt) are preserved so
-// existing consumers of the ledger cache continue to work unchanged.
+// unmarshaled here when read back. The ledger schema fields (Partition,
+// NodeID, Seq, Addresses, Region, UpdatedAt, ExpiresAt) carry the same JSON
+// names, so the ledger cache reads the same body as a ledger.ReachRecord.
 //
-// Publishers populate the richer AddressSet; readers that understand the v2
-// schema use AddressSet, while older readers fall back to the flat Addresses
-// slice (which is still emitted for compatibility within this repo).
+// Addresses is the one published address list: the publisher flattens the
+// addresses its discoverers found into it, and signatures, deltas and the
+// freshness digest are all over it.
 type ReachRecord struct {
-	// ── Ledger-compatible base ──────────────────────────────────────
+	// ── Fields the ledger cache reads ───────────────────────────────
 	Partition     string             `json:"partition,omitempty"`
 	NodeID        string             `json:"nodeId"`
 	Seq           uint64             `json:"seq"`
@@ -37,15 +37,16 @@ type ReachRecord struct {
 	ExpiresAt     time.Time          `json:"expiresAt"`
 	UpdatedAt     time.Time          `json:"ts"`
 
-	// ── Reach v1 additions ──────────────────────────────────────────
-	SchemaVersion uint16            `json:"v,omitempty"`
-	HLC           HLC               `json:"hlc,omitempty"`
-	Epoch         uint64            `json:"epoch,omitempty"`
-	AddressSet    []Address         `json:"addrsV1,omitempty"`
-	Tombstone     *TombstoneInfo    `json:"tombstone,omitempty"`
-	EncryptedGroup  *EncryptedSection `json:"encGroup,omitempty"`
-	PubKey        []byte            `json:"pk,omitempty"`
-	Signature     []byte            `json:"sig,omitempty"`
+	// ── Reach fields ────────────────────────────────────────────────
+	// SchemaVersion is SchemaVersion for a full record; a delta body sets
+	// ledger's ReachDeltaSchemaFlag beside it (delta.go).
+	SchemaVersion  uint16            `json:"v,omitempty"`
+	HLC            HLC               `json:"hlc,omitempty"`
+	Epoch          uint64            `json:"epoch,omitempty"`
+	Tombstone      *TombstoneInfo    `json:"tombstone,omitempty"`
+	EncryptedGroup *EncryptedSection `json:"encGroup,omitempty"`
+	PubKey         []byte            `json:"pk,omitempty"`
+	Signature      []byte            `json:"sig,omitempty"`
 
 	// ── Identity metadata (was MemberRecord) ────────────────────────
 	// Folded into ReachRecord so the same signed envelope carries both
@@ -60,9 +61,9 @@ type ReachRecord struct {
 	ICECandidates []string `json:"ice,omitempty"` // SDP candidate lines
 }
 
-// Address is the enriched per-endpoint reach entry.
-// It mirrors ledger.ReachAddress semantically but carries additional
-// discovery, health, and routing hints.
+// Address is a discoverer's per-endpoint finding: the published
+// ledger.ReachAddress fields plus the discovery, health and routing hints
+// the publisher selects and orders addresses by before it flattens them.
 type Address struct {
 	Host           string           `json:"h"`
 	Port           uint16           `json:"p"`
@@ -82,7 +83,7 @@ type Address struct {
 	Tags           []string         `json:"t,omitempty"`
 }
 
-// Key returns a stable identifier suitable for map keys and digest input.
+// Key returns a stable identifier suitable for map keys.
 // Two Address values that should be treated as "the same entry" share a Key.
 func (a Address) Key() string {
 	return a.Proto + "|" + a.Host + "|" + u16str(a.Port) + "|" + string(a.Scope) + "|" + a.Source.String()
@@ -203,7 +204,7 @@ type TombstoneInfo struct {
 // EncryptedSection carries a ChaCha20-Poly1305 sealed payload containing
 // additional (private-scope) addresses that only same-group peers should see.
 type EncryptedSection struct {
-	GroupID      string `json:"group"`
+	GroupID    string `json:"group"`
 	KeyID      string `json:"kid,omitempty"` // short identifier for the group symmetric key
 	Nonce      []byte `json:"n"`             // 12-byte ChaCha20-Poly1305 nonce
 	Ciphertext []byte `json:"ct"`

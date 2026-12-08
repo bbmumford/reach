@@ -129,8 +129,16 @@ func TestPublisherSignAndICE(t *testing.T) {
 	if len(rec.ICECandidates) == 0 {
 		t.Fatal("expected ICE candidates populated (plan §6a)")
 	}
-	if len(rec.AddressSet) == 0 {
-		t.Fatal("expected enriched AddressSet populated")
+	if len(rec.Addresses) == 0 {
+		t.Fatal("expected the published address list populated")
+	}
+	// The one published list is Addresses: the body carries no second list.
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(recs[0].Body, &fields); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := fields["addrsV1"]; ok {
+		t.Fatal("the record body carries a second address list (addrsV1)")
 	}
 }
 
@@ -185,5 +193,75 @@ func TestPublisherMissingSignerRejected(t *testing.T) {
 	})
 	if err == nil {
 		t.Fatal("NewPublisher without Signer should error")
+	}
+}
+
+// With a group key, a private-scope address is sealed into the group section
+// and kept out of the published list; only same-group peers read it.
+func TestPublisherSealsPrivateAddressesOutOfTheList(t *testing.T) {
+	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
+	mem := &memLedger{}
+	addrs := []Address{
+		{Host: "1.2.3.4", Port: 41641, Proto: "udp", Scope: ScopePublic, Source: SrcDNS, Confidence: 70},
+		{Host: "10.0.0.5", Port: 41641, Proto: "udp", Scope: ScopePrivate, Source: SrcInterface, Confidence: 80},
+	}
+	p, err := NewPublisher(Config{
+		NodeID:      meshNodeID(pub),
+		Signer:      priv,
+		Ledger:      mem,
+		Discoverers: []Discoverer{&staticDiscoverer{name: "dns", source: SrcDNS, addrs: addrs}},
+		GroupKey:    GroupKey{ID: "g1", Key: make([]byte, 32)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := p.publishOnce(context.Background(), PublishReasonBootstrap); err != nil {
+		t.Fatal(err)
+	}
+	recs := mem.all()
+	if len(recs) != 1 {
+		t.Fatalf("want 1 record, got %d", len(recs))
+	}
+	var rec ReachRecord
+	if err := json.Unmarshal(recs[0].Body, &rec); err != nil {
+		t.Fatal(err)
+	}
+	if rec.EncryptedGroup == nil {
+		t.Fatal("the private address was not sealed")
+	}
+	for _, a := range rec.Addresses {
+		if a.Host == "10.0.0.5" {
+			t.Fatalf("a sealed private address is in the published list: %+v", rec.Addresses)
+		}
+	}
+}
+
+// A change only in fields the published list does not carry (source,
+// capabilities, region priority) publishes nothing new: readers would see
+// the same list.
+func TestPublisherSkipsAChangeTheListDoesNotCarry(t *testing.T) {
+	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
+	mem := &memLedger{}
+	disc := &staticDiscoverer{name: "dns", source: SrcDNS, addrs: []Address{
+		{Host: "1.2.3.4", Port: 41641, Proto: "udp", Scope: ScopePublic, Source: SrcDNS, Confidence: 70},
+	}}
+	p, err := NewPublisher(Config{NodeID: meshNodeID(pub), Signer: priv, Ledger: mem, Discoverers: []Discoverer{disc}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := p.publishOnce(context.Background(), PublishReasonBootstrap); err != nil {
+		t.Fatal(err)
+	}
+	disc.mu.Lock()
+	disc.addrs = []Address{
+		{Host: "1.2.3.4", Port: 41641, Proto: "udp", Scope: ScopePublic, Source: SrcStatic, Confidence: 70,
+			Capabilities: 1, RegionPriority: map[string]uint8{"iad": 90}},
+	}
+	disc.mu.Unlock()
+	if err := p.publishOnce(context.Background(), PublishReasonTimer); err != nil {
+		t.Fatal(err)
+	}
+	if got := len(mem.all()); got != 1 {
+		t.Fatalf("a change the published list does not carry was published: %d appends, want 1", got)
 	}
 }

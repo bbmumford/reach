@@ -4,41 +4,46 @@ package reach
 
 import (
 	"encoding/json"
+	"errors"
 	"sort"
 	"time"
+
+	lad "github.com/bbmumford/ledger"
 )
 
-// DeltaOp is the change kind carried in a Delta record.
+// DeltaOp is the change kind carried in a Delta record. A published address
+// is its whole key (proto, host, port, scope), so it is added or removed,
+// never changed in place.
 type DeltaOp string
 
 const (
 	DeltaAdd    DeltaOp = "add"
 	DeltaRemove DeltaOp = "remove"
-	DeltaUpdate DeltaOp = "update"
 )
 
-// DeltaEntry describes one change to an address set.
+// DeltaEntry describes one change to a published address list.
 type DeltaEntry struct {
-	Op      DeltaOp  `json:"op"`
-	AddrKey string   `json:"k"`           // Address.Key() of the target
-	Addr    *Address `json:"a,omitempty"` // full Address for add/update; nil for remove
+	Op      DeltaOp           `json:"op"`
+	AddrKey string            `json:"k"`           // addrKey of the target
+	Addr    *lad.ReachAddress `json:"a,omitempty"` // the address for add; nil for remove
 }
 
 // DeltaRecord is a compact incremental ReachRecord that applies to a specific
-// prior snapshot (identified by BaseDigest). Readers that hold BaseDigest
+// prior snapshot's address list (identified by BaseDigest). Readers that hold BaseDigest
 // apply the Ops in order; readers that don't must request a full snapshot.
 //
 // Wire format: a Delta is emitted as a normal ledger.Record with Topic=
 // TopicReach, but the JSON body unmarshals to DeltaRecord instead of
 // ReachRecord. The SchemaVersion field is the discriminator — SchemaVersion
-// has bit 15 set (0x8000 | baseVersion) to flag "this is a delta".
+// has ledger's ReachDeltaSchemaFlag (bit 15) set to flag "this is a delta",
+// the flag the ledger cache reads to keep a delta from replacing a snapshot.
 type DeltaRecord struct {
 	NodeID        string       `json:"nodeId"`
 	Partition     string       `json:"partition,omitempty"`
 	SchemaVersion uint16       `json:"v"`
 	HLC           HLC          `json:"hlc"`
 	Epoch         uint64       `json:"epoch"`
-	BaseDigest    string       `json:"base"` // digest of the AddressSet this delta applies to
+	BaseDigest    string       `json:"base"` // Digest of the address list this delta applies to
 	Ops           []DeltaEntry `json:"ops"`
 	UpdatedAt     time.Time    `json:"ts"`
 	ExpiresAt     time.Time    `json:"exp"`
@@ -46,40 +51,28 @@ type DeltaRecord struct {
 	Signature     []byte       `json:"sig,omitempty"`
 }
 
-// DeltaSchemaFlag marks a record body as a DeltaRecord (vs ReachRecord).
-const DeltaSchemaFlag uint16 = 0x8000
-
 // IsDelta reports whether a raw SchemaVersion value denotes a DeltaRecord.
-func IsDelta(v uint16) bool { return v&DeltaSchemaFlag != 0 }
+func IsDelta(v uint16) bool { return v&lad.ReachDeltaSchemaFlag != 0 }
 
-// computeDelta returns the ops that transform prev→next, or nil if the sets
-// are identical. Keys match by Address.Key() — address identity is
-// (proto, host, port, scope, source).
-func computeDelta(prev, next []Address) []DeltaEntry {
-	prevMap := make(map[string]Address, len(prev))
+// computeDelta returns the ops that transform prev into next, or nil if the
+// lists hold the same addresses. Addresses match by addrKey.
+func computeDelta(prev, next []lad.ReachAddress) []DeltaEntry {
+	prevKeys := make(map[string]struct{}, len(prev))
 	for _, a := range prev {
-		prevMap[a.Key()] = a
+		prevKeys[addrKey(a)] = struct{}{}
 	}
-	nextMap := make(map[string]Address, len(next))
+	nextMap := make(map[string]lad.ReachAddress, len(next))
 	for _, a := range next {
-		nextMap[a.Key()] = a
+		nextMap[addrKey(a)] = a
 	}
 	var ops []DeltaEntry
-	// Adds and updates.
 	for k, n := range nextMap {
-		p, existed := prevMap[k]
-		if !existed {
+		if _, existed := prevKeys[k]; !existed {
 			nn := n
 			ops = append(ops, DeltaEntry{Op: DeltaAdd, AddrKey: k, Addr: &nn})
-			continue
-		}
-		if !addressStructurallyEqual(p, n) {
-			nn := n
-			ops = append(ops, DeltaEntry{Op: DeltaUpdate, AddrKey: k, Addr: &nn})
 		}
 	}
-	// Removes.
-	for k := range prevMap {
+	for k := range prevKeys {
 		if _, ok := nextMap[k]; !ok {
 			ops = append(ops, DeltaEntry{Op: DeltaRemove, AddrKey: k})
 		}
@@ -88,66 +81,43 @@ func computeDelta(prev, next []Address) []DeltaEntry {
 	return ops
 }
 
-// addressStructurallyEqual compares the fields a delta needs to care about —
-// volatile health fields (RTT, LastVerified) are deliberately excluded so a
-// delta isn't emitted for every probe cycle.
-func addressStructurallyEqual(a, b Address) bool {
-	if a.Scope != b.Scope ||
-		a.Family != b.Family ||
-		a.Source != b.Source ||
-		a.Confidence != b.Confidence ||
-		a.Capabilities != b.Capabilities ||
-		a.ExpiresAt != b.ExpiresAt {
-		return false
-	}
-	if len(a.Tags) != len(b.Tags) {
-		return false
-	}
-	for i := range a.Tags {
-		if a.Tags[i] != b.Tags[i] {
-			return false
-		}
-	}
-	if len(a.RegionPriority) != len(b.RegionPriority) {
-		return false
-	}
-	for k, v := range a.RegionPriority {
-		if b.RegionPriority[k] != v {
-			return false
-		}
-	}
-	return true
-}
-
-// ApplyDelta applies a DeltaRecord on top of a base AddressSet, returning
-// the new set. The base must have the digest matching delta.BaseDigest;
-// otherwise an error is returned and the caller should fetch a fresh snapshot.
-func ApplyDelta(base []Address, delta DeltaRecord) ([]Address, error) {
+// ApplyDelta applies a DeltaRecord on top of a base address list, returning
+// the new list sorted by addrKey. The base must have the digest matching
+// delta.BaseDigest; otherwise ErrDeltaBaseMismatch is returned and the caller
+// should fetch a fresh snapshot. An add whose key is not its address's own, or
+// an op of an unknown kind, refuses the whole delta (ErrDeltaOp).
+func ApplyDelta(base []lad.ReachAddress, delta DeltaRecord) ([]lad.ReachAddress, error) {
 	if Digest(base) != delta.BaseDigest {
 		return nil, ErrDeltaBaseMismatch
 	}
-	keyed := make(map[string]Address, len(base))
+	keyed := make(map[string]lad.ReachAddress, len(base))
 	for _, a := range base {
-		keyed[a.Key()] = a
+		keyed[addrKey(a)] = a
 	}
 	for _, op := range delta.Ops {
 		switch op.Op {
-		case DeltaAdd, DeltaUpdate:
-			if op.Addr == nil {
-				continue
+		case DeltaAdd:
+			if op.Addr == nil || addrKey(*op.Addr) != op.AddrKey {
+				return nil, ErrDeltaOp
 			}
 			keyed[op.AddrKey] = *op.Addr
 		case DeltaRemove:
 			delete(keyed, op.AddrKey)
+		default:
+			return nil, ErrDeltaOp
 		}
 	}
-	out := make([]Address, 0, len(keyed))
+	out := make([]lad.ReachAddress, 0, len(keyed))
 	for _, a := range keyed {
 		out = append(out, a)
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Key() < out[j].Key() })
+	sort.Slice(out, func(i, j int) bool { return addrKey(out[i]) < addrKey(out[j]) })
 	return out, nil
 }
+
+// ErrDeltaOp is ApplyDelta's refusal of a delta carrying an add whose key is
+// not its address's own, or an op of an unknown kind.
+var ErrDeltaOp = errors.New("reach: delta op does not match its address")
 
 // ErrDeltaBaseMismatch signals the reader's base doesn't match delta.BaseDigest.
 // Callers should then request a full snapshot via the consumer's RPC path.
@@ -158,10 +128,11 @@ type deltaErr string
 func (e deltaErr) Error() string { return string(e) }
 
 // MarshalDelta produces the JSON body the publisher writes to ledger.Record.Body.
-// Writes SchemaVersion with DeltaSchemaFlag set so readers can discriminate.
+// Writes SchemaVersion with ledger's ReachDeltaSchemaFlag set so readers can
+// discriminate.
 func MarshalDelta(rec *DeltaRecord) ([]byte, error) {
 	if rec.SchemaVersion == 0 {
-		rec.SchemaVersion = SchemaVersion | DeltaSchemaFlag
+		rec.SchemaVersion = SchemaVersion | lad.ReachDeltaSchemaFlag
 	}
 	return json.Marshal(rec)
 }

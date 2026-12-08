@@ -14,22 +14,20 @@ import (
 // doesn't re-publish an identical record purely because the old digest was
 // lost in memory.
 type lastGood struct {
-	Digest     string      `json:"digest"`
-	Addresses  []Address   `json:"addresses"`
-	Record     ReachRecord `json:"record"`
-	Epoch      uint64      `json:"epoch"`
-	WrittenAt  string      `json:"writtenAt"`
+	Addresses []Address   `json:"addresses"`
+	Record    ReachRecord `json:"record"`
+	Epoch     uint64      `json:"epoch"`
+	WrittenAt string      `json:"writtenAt"`
 }
 
 // saveLastGood writes the most recent published record to disk.
 // Best-effort — errors are logged by the caller but never block publishing.
-func (p *Publisher) saveLastGood(rec ReachRecord) error {
+func (p *Publisher) saveLastGood(rec ReachRecord, addrs []Address) error {
 	if p.cfg.PersistPath == "" {
 		return nil
 	}
 	payload := lastGood{
-		Digest:    p.lastDigest,
-		Addresses: p.lastAddresses,
+		Addresses: addrs,
 		Record:    rec,
 		Epoch:     p.cfg.Epoch,
 	}
@@ -73,7 +71,12 @@ func (p *Publisher) loadLastGood() error {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.lastDigest = payload.Digest
+	if len(payload.Record.Addresses) > 0 {
+		// The digest is the published list's own, so a restart compares and
+		// deltas against exactly what readers hold.
+		p.lastPublished = payload.Record.Addresses
+		p.lastDigest = Digest(payload.Record.Addresses)
+	}
 	p.lastAddresses = payload.Addresses
 	if payload.Epoch >= p.cfg.Epoch {
 		p.cfg.Epoch = payload.Epoch + 1

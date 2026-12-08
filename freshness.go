@@ -338,8 +338,8 @@ func (fc *FreshnessClient) pruneState(keep time.Duration) {
 	}
 }
 
-// digestFromReachBody extracts the address-set digest from a full
-// ReachRecord body. Returns ("", false) if the body is a delta or can't
+// digestFromReachBody extracts the Digest of a full ReachRecord body's
+// published Addresses. Returns ("", false) if the body is a delta or can't
 // be unmarshalled.
 func digestFromReachBody(body []byte) (string, bool) {
 	var r ReachRecord
@@ -349,7 +349,7 @@ func digestFromReachBody(body []byte) (string, bool) {
 	if IsDelta(r.SchemaVersion) {
 		return "", false
 	}
-	return Digest(r.AddressSet), true
+	return Digest(r.Addresses), true
 }
 
 // FreshnessTopic is the whisper topic name used for the digest broadcast.

@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	lad "github.com/bbmumford/ledger"
 )
 
 func TestSignVerifyRoundTrip(t *testing.T) {
@@ -24,8 +26,8 @@ func TestSignVerifyRoundTrip(t *testing.T) {
 		HLC:           HLC{Wall: 1, Logical: 2, NodeID: node},
 		Epoch:         42,
 		Region:        "iad",
-		AddressSet: []Address{
-			{Host: "1.2.3.4", Port: 41641, Proto: "udp", Scope: ScopePublic, Source: SrcDNS, Confidence: 70},
+		Addresses: []lad.ReachAddress{
+			{Host: "1.2.3.4", Port: 41641, Proto: "udp", Scope: "public"},
 		},
 		UpdatedAt: time.Now(),
 		ExpiresAt: time.Now().Add(time.Hour),
@@ -37,21 +39,21 @@ func TestSignVerifyRoundTrip(t *testing.T) {
 	}
 }
 
-func TestVerifyRejectsTamperedAddressSet(t *testing.T) {
+func TestVerifyRejectsTamperedAddresses(t *testing.T) {
 	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
 	rec := ReachRecord{
 		NodeID:        meshNodeID(pub),
 		SchemaVersion: 1,
 		HLC:           HLC{Wall: 1},
-		AddressSet: []Address{
-			{Host: "1.2.3.4", Port: 41641, Proto: "udp", Scope: ScopePublic, Source: SrcDNS},
+		Addresses: []lad.ReachAddress{
+			{Host: "1.2.3.4", Port: 41641, Proto: "udp", Scope: "public"},
 		},
 	}
 	Sign(&rec, priv)
 
 	// Mutate an address post-signature — signature must no longer verify.
-	rec.AddressSet = []Address{
-		{Host: "9.9.9.9", Port: 41641, Proto: "udp", Scope: ScopePublic, Source: SrcDNS},
+	rec.Addresses = []lad.ReachAddress{
+		{Host: "9.9.9.9", Port: 41641, Proto: "udp", Scope: "public"},
 	}
 	if err := Verify(rec); !errors.Is(err, ErrSignatureInvalid) {
 		t.Fatalf("expected ErrSignatureInvalid, got %v", err)

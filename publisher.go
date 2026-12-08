@@ -31,8 +31,9 @@ type Publisher struct {
 
 	// State.
 	mu                 sync.Mutex
-	lastDigest         string
-	lastAddresses      []Address
+	lastDigest         string             // Digest of lastPublished
+	lastAddresses      []Address          // the discovered set behind it (TTL checks, CurrentAddresses)
+	lastPublished      []lad.ReachAddress // the address list readers hold: the next delta's base
 	lastPublishedAt    time.Time
 	lastFullSnapAt     time.Time
 	deltasSinceFull    int
@@ -277,7 +278,8 @@ func (p *Publisher) publishOnce(ctx context.Context, reason PublishReason) error
 	// this catches entries whose TTL is longer than the verify window.
 	addrs = p.applyVerificationGC(addrs, now)
 
-	digest := Digest(addrs)
+	flat, public, sealed := p.publishable(addrs)
+	digest := Digest(flat)
 
 	p.mu.Lock()
 	unchanged := digest == p.lastDigest && !p.needsTTLRefresh(now)
@@ -297,7 +299,7 @@ func (p *Publisher) publishOnce(ctx context.Context, reason PublishReason) error
 	// every DeltaThreshold publishes (or DeltaMaxAge) is full; anything in
 	// between that actually has a prior state can ship as a delta.
 	p.mu.Lock()
-	prevAddrs := p.lastAddresses
+	prevFlat := p.lastPublished
 	prevDigest := p.lastDigest
 	snapAge := now.Sub(p.lastFullSnapAt)
 	deltasSince := p.deltasSinceFull
@@ -311,19 +313,19 @@ func (p *Publisher) publishOnce(ctx context.Context, reason PublishReason) error
 
 	var recordBytes int
 	if fullSnapshot {
-		rec := p.buildRecord(addrs, now)
+		rec := p.buildRecord(flat, public, sealed, addrs, now)
 		if err := p.appendToLedger(ctx, rec); err != nil {
 			p.cfg.Metrics.PublishFailed(err)
 			return err
 		}
 		recordBytes = approxRecordBytes(rec)
-		_ = p.saveLastGood(rec)
+		_ = p.saveLastGood(rec, addrs)
 		p.mu.Lock()
 		p.lastFullSnapAt = now
 		p.deltasSinceFull = 0
 		p.mu.Unlock()
 	} else {
-		ops := computeDelta(prevAddrs, addrs)
+		ops := computeDelta(prevFlat, flat)
 		if len(ops) == 0 {
 			// No structural change reached this branch (TTL refresh path
 			// would have taken us here with fullSnapshot=false and no ops).
@@ -348,6 +350,7 @@ func (p *Publisher) publishOnce(ctx context.Context, reason PublishReason) error
 	p.mu.Lock()
 	p.lastDigest = digest
 	p.lastAddresses = addrs
+	p.lastPublished = flat
 	p.lastPublishedAt = now
 	p.mu.Unlock()
 
@@ -647,31 +650,45 @@ func (p *Publisher) needsTTLRefresh(now time.Time) bool {
 	return false
 }
 
-// buildRecord constructs the ReachRecord ready for signing and appending.
-func (p *Publisher) buildRecord(addrs []Address, now time.Time) ReachRecord {
-	hlc := p.cfg.Clock.Tick()
-
-	// Separate private (for group encryption) from public (flat + AddressSet).
-	var publicSet []Address
-	var privateSet []Address
+// publishable splits the discovered addresses into what a record publishes:
+// the flat address list every reader holds (each entry's Host, Port, Proto
+// and Scope), the public entries the ICE candidates are built from, and the
+// sealed group section. With a group key, private- and group-scope addresses
+// are sealed into that section and left out of the list; with no key, or when
+// sealing fails, they are published in the list under their own scope, where
+// same-group determination happens on read.
+func (p *Publisher) publishable(addrs []Address) (flat []lad.ReachAddress, public []Address, sealed *EncryptedSection) {
+	var private []Address
 	for _, a := range addrs {
 		if a.Scope == ScopePrivate || a.Scope == ScopeGroup {
-			privateSet = append(privateSet, a)
+			private = append(private, a)
 		} else {
-			publicSet = append(publicSet, a)
+			public = append(public, a)
 		}
 	}
-
-	// Flat Addresses slice — legacy compatibility for ledger cache / older readers.
-	flat := make([]lad.ReachAddress, 0, len(publicSet)+len(privateSet))
-	for _, a := range addrs {
-		flat = append(flat, lad.ReachAddress{
-			Host:  a.Host,
-			Port:  int(a.Port),
-			Proto: a.Proto,
-			Scope: string(a.Scope),
-		})
+	listed := public
+	if len(private) > 0 && len(p.cfg.GroupKey.Key) > 0 {
+		section, err := SealGroup(private, p.cfg.GroupKey)
+		if err == nil {
+			sealed = section
+		} else {
+			log.Printf("[reach] seal group: %v", err)
+			listed = append(append([]Address(nil), public...), private...)
+		}
+	} else {
+		listed = append(append([]Address(nil), public...), private...)
 	}
+	flat = make([]lad.ReachAddress, 0, len(listed))
+	for _, a := range listed {
+		flat = append(flat, lad.ReachAddress{Host: a.Host, Port: int(a.Port), Proto: a.Proto, Scope: string(a.Scope)})
+	}
+	return flat, public, sealed
+}
+
+// buildRecord constructs the ReachRecord ready for signing and appending from
+// publishable's parts; addrs (the discovered set) sets the record's expiry.
+func (p *Publisher) buildRecord(flat []lad.ReachAddress, public []Address, sealed *EncryptedSection, addrs []Address, now time.Time) ReachRecord {
+	hlc := p.cfg.Clock.Tick()
 
 	// Record-level ExpiresAt: floor at recordTTL (matches the record-level
 	// refresh floor in needsTTLRefresh), extended further out by any
@@ -684,34 +701,19 @@ func (p *Publisher) buildRecord(addrs []Address, now time.Time) ReachRecord {
 	}
 
 	rec := ReachRecord{
-		Partition:     p.cfg.Partition,
-		NodeID:        p.cfg.NodeID,
-		Seq:           uint64(hlc.Wall),
-		Addresses:     flat,
-		Region:        p.cfg.Region,
-		ExpiresAt:     recordExpiry,
-		UpdatedAt:     now,
-		SchemaVersion: SchemaVersion,
-		HLC:           hlc,
-		Epoch:         p.cfg.Epoch,
-		AddressSet:    append([]Address(nil), publicSet...),
-		ICECandidates: BuildICECandidates(publicSet),
-		Metadata:      p.cfg.Metadata.Clone(),
-	}
-
-	// Seal private addresses for same-group peers if we have a key.
-	if len(privateSet) > 0 && len(p.cfg.GroupKey.Key) > 0 {
-		if section, err := SealGroup(privateSet, p.cfg.GroupKey); err == nil {
-			rec.EncryptedGroup = section
-		} else {
-			log.Printf("[reach] seal group: %v", err)
-			// Fall back: advertise in public AddressSet with Scope="private".
-			rec.AddressSet = append(rec.AddressSet, privateSet...)
-		}
-	} else {
-		// No group key configured — private addresses still get advertised in
-		// AddressSet (same-group determination happens on read).
-		rec.AddressSet = append(rec.AddressSet, privateSet...)
+		Partition:      p.cfg.Partition,
+		NodeID:         p.cfg.NodeID,
+		Seq:            uint64(hlc.Wall),
+		Addresses:      flat,
+		Region:         p.cfg.Region,
+		ExpiresAt:      recordExpiry,
+		UpdatedAt:      now,
+		SchemaVersion:  SchemaVersion,
+		HLC:            hlc,
+		Epoch:          p.cfg.Epoch,
+		EncryptedGroup: sealed,
+		ICECandidates:  BuildICECandidates(public),
+		Metadata:       p.cfg.Metadata.Clone(),
 	}
 
 	Sign(&rec, p.cfg.Signer)
@@ -719,13 +721,13 @@ func (p *Publisher) buildRecord(addrs []Address, now time.Time) ReachRecord {
 }
 
 // buildDelta constructs a signed DeltaRecord describing the transformation
-// from the node's last full-snapshot AddressSet to the current one.
+// from the node's last published address list to the current one.
 func (p *Publisher) buildDelta(ops []DeltaEntry, baseDigest string, now time.Time) DeltaRecord {
 	hlc := p.cfg.Clock.Tick()
 	drec := DeltaRecord{
 		NodeID:        p.cfg.NodeID,
 		Partition:     p.cfg.Partition,
-		SchemaVersion: SchemaVersion | DeltaSchemaFlag,
+		SchemaVersion: SchemaVersion | lad.ReachDeltaSchemaFlag,
 		HLC:           hlc,
 		Epoch:         p.cfg.Epoch,
 		BaseDigest:    baseDigest,

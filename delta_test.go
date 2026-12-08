@@ -8,30 +8,27 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	lad "github.com/bbmumford/ledger"
 )
 
 func TestComputeDeltaRoundTrip(t *testing.T) {
-	prev := []Address{
-		{Host: "1.2.3.4", Port: 41641, Proto: "udp", Scope: ScopePublic, Source: SrcDNS, Confidence: 70},
-		{Host: "10.0.0.5", Port: 41641, Proto: "udp", Scope: ScopePrivate, Source: SrcInterface, Confidence: 80},
+	prev := []lad.ReachAddress{
+		{Host: "1.2.3.4", Port: 41641, Proto: "udp", Scope: "public"},
+		{Host: "10.0.0.5", Port: 41641, Proto: "udp", Scope: "private"},
 	}
-	next := []Address{
+	next := []lad.ReachAddress{
 		// 1.2.3.4 removed
-		{Host: "10.0.0.5", Port: 41641, Proto: "udp", Scope: ScopePrivate, Source: SrcInterface, Confidence: 80},
+		{Host: "10.0.0.5", Port: 41641, Proto: "udp", Scope: "private"},
 		// 5.6.7.8 added
-		{Host: "5.6.7.8", Port: 41641, Proto: "udp", Scope: ScopePublic, Source: SrcSTUN, Confidence: 40},
+		{Host: "5.6.7.8", Port: 41641, Proto: "udp", Scope: "public"},
 	}
 	ops := computeDelta(prev, next)
 	if len(ops) != 2 {
 		t.Fatalf("expected 2 ops (1 add + 1 remove), got %d: %+v", len(ops), ops)
 	}
-
-	// Apply delta to prev — must equal next (modulo sort order).
-	base := append([]Address(nil), prev...)
-	baseDigest := Digest(base)
-	drec := DeltaRecord{BaseDigest: baseDigest, Ops: ops}
-
-	rebuilt, err := ApplyDelta(base, drec)
+	drec := DeltaRecord{BaseDigest: Digest(prev), Ops: ops}
+	rebuilt, err := ApplyDelta(prev, drec)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,31 +37,57 @@ func TestComputeDeltaRoundTrip(t *testing.T) {
 	}
 }
 
-func TestApplyDeltaBaseMismatch(t *testing.T) {
-	prev := []Address{{Host: "1.2.3.4", Port: 41641, Proto: "udp", Scope: ScopePublic, Source: SrcDNS}}
-	next := []Address{{Host: "5.6.7.8", Port: 41641, Proto: "udp", Scope: ScopePublic, Source: SrcDNS}}
+// An address that moves to another scope is a remove of the old entry and an
+// add of the new one: a published address is its whole key.
+func TestComputeDeltaScopeChangeIsRemoveAndAdd(t *testing.T) {
+	prev := []lad.ReachAddress{{Host: "1.2.3.4", Port: 41641, Proto: "udp", Scope: "public"}}
+	next := []lad.ReachAddress{{Host: "1.2.3.4", Port: 41641, Proto: "udp", Scope: "private"}}
 	ops := computeDelta(prev, next)
-	drec := DeltaRecord{BaseDigest: "wrong-digest", Ops: ops}
+	if len(ops) != 2 || ops[0].Op == ops[1].Op {
+		t.Fatalf("ops = %+v, want one add and one remove", ops)
+	}
+	if ops := computeDelta(prev, prev); ops != nil {
+		t.Fatalf("an unchanged list yields ops %+v, want none", ops)
+	}
+}
 
-	_, err := ApplyDelta(prev, drec)
-	if !errors.Is(err, ErrDeltaBaseMismatch) {
+func TestApplyDeltaBaseMismatch(t *testing.T) {
+	prev := []lad.ReachAddress{{Host: "1.2.3.4", Port: 41641, Proto: "udp", Scope: "public"}}
+	next := []lad.ReachAddress{{Host: "5.6.7.8", Port: 41641, Proto: "udp", Scope: "public"}}
+	drec := DeltaRecord{BaseDigest: "wrong-digest", Ops: computeDelta(prev, next)}
+	if _, err := ApplyDelta(prev, drec); !errors.Is(err, ErrDeltaBaseMismatch) {
 		t.Fatalf("expected ErrDeltaBaseMismatch, got %v", err)
+	}
+}
+
+// An add whose key is not its address's own, an add with no address, and an
+// op of an unknown kind each refuse the whole delta.
+func TestApplyDeltaRefusesAMismatchedOp(t *testing.T) {
+	base := []lad.ReachAddress{{Host: "1.2.3.4", Port: 41641, Proto: "udp", Scope: "public"}}
+	other := lad.ReachAddress{Host: "6.6.6.6", Port: 41641, Proto: "udp", Scope: "public"}
+	for name, op := range map[string]DeltaEntry{
+		"rekeyed add": {Op: DeltaAdd, AddrKey: addrKey(base[0]), Addr: &other},
+		"empty add":   {Op: DeltaAdd, AddrKey: addrKey(other)},
+		"unknown op":  {Op: "update", AddrKey: addrKey(other), Addr: &other},
+	} {
+		if _, err := ApplyDelta(base, DeltaRecord{BaseDigest: Digest(base), Ops: []DeltaEntry{op}}); !errors.Is(err, ErrDeltaOp) {
+			t.Errorf("%s: ApplyDelta = %v, want ErrDeltaOp", name, err)
+		}
 	}
 }
 
 func TestDeltaSignVerifyRoundTrip(t *testing.T) {
 	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
+	a := lad.ReachAddress{Host: "1.2.3.4", Port: 41641, Proto: "udp", Scope: "public"}
 	drec := DeltaRecord{
 		NodeID:        meshNodeID(pub),
 		Partition:     "t1",
-		SchemaVersion: SchemaVersion | DeltaSchemaFlag,
+		SchemaVersion: SchemaVersion | lad.ReachDeltaSchemaFlag,
 		HLC:           HLC{Wall: 123, Logical: 4},
 		Epoch:         7,
 		BaseDigest:    "abc",
-		Ops: []DeltaEntry{
-			{Op: DeltaAdd, AddrKey: "udp|1.2.3.4|41641|public|dns"},
-		},
-		UpdatedAt: time.Now(),
+		Ops:           []DeltaEntry{{Op: DeltaAdd, AddrKey: addrKey(a), Addr: &a}},
+		UpdatedAt:     time.Now(),
 	}
 	signDelta(&drec, priv)
 	if err := VerifyDelta(drec); err != nil {
@@ -81,7 +104,7 @@ func TestIsDeltaFlag(t *testing.T) {
 	if IsDelta(SchemaVersion) {
 		t.Fatal("vanilla SchemaVersion should NOT be delta")
 	}
-	if !IsDelta(SchemaVersion | DeltaSchemaFlag) {
+	if !IsDelta(SchemaVersion | lad.ReachDeltaSchemaFlag) {
 		t.Fatal("flag-tagged SchemaVersion should be delta")
 	}
 }

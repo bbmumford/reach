@@ -8,27 +8,29 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	lad "github.com/bbmumford/ledger"
 )
 
 // signedBaseAndDelta is a signed full snapshot of the node a key signs for and a
 // delta against it adding one address, unsigned.
 func signedBaseAndDelta(t *testing.T, authorPub ed25519.PublicKey, authorPriv ed25519.PrivateKey) ([]byte, DeltaRecord) {
 	t.Helper()
-	addrs := []Address{{Host: "1.1.1.1", Port: 9000, Proto: "udp", Scope: ScopePublic, Source: SrcSTUN, ExpiresAt: time.Now().Add(time.Hour)}}
-	base := ReachRecord{NodeID: meshNodeID(authorPub), Partition: "p1", AddressSet: addrs, SchemaVersion: SchemaVersion}
+	addrs := []lad.ReachAddress{{Host: "1.1.1.1", Port: 9000, Proto: "udp", Scope: "public"}}
+	base := ReachRecord{NodeID: meshNodeID(authorPub), Partition: "p1", Addresses: addrs, SchemaVersion: SchemaVersion}
 	Sign(&base, authorPriv)
 	body, err := json.Marshal(&base)
 	if err != nil {
 		t.Fatal(err)
 	}
-	evil := Address{Host: "6.6.6.6", Port: 9000, Proto: "udp", Scope: ScopePublic, Source: SrcSTUN, ExpiresAt: time.Now().Add(time.Hour)}
+	evil := lad.ReachAddress{Host: "6.6.6.6", Port: 9000, Proto: "udp", Scope: "public"}
 	return body, DeltaRecord{
 		NodeID:        base.NodeID,
 		Partition:     "p1",
-		SchemaVersion: SchemaVersion | DeltaSchemaFlag,
+		SchemaVersion: SchemaVersion | lad.ReachDeltaSchemaFlag,
 		BaseDigest:    Digest(addrs),
 		UpdatedAt:     time.Now(),
-		Ops:           []DeltaEntry{{Op: DeltaAdd, AddrKey: evil.Key(), Addr: &evil}},
+		Ops:           []DeltaEntry{{Op: DeltaAdd, AddrKey: addrKey(evil), Addr: &evil}},
 	}
 }
 

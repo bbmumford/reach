@@ -7,58 +7,42 @@ import (
 	"encoding/hex"
 	"sort"
 	"strconv"
+
+	lad "github.com/bbmumford/ledger"
 )
 
-// Digest produces a stable SHA-256 fingerprint over an address set.
-// The fingerprint changes iff the set of (proto, host, port, scope, source,
-// capabilities, region-priority) changes — volatile fields like LastVerified,
-// RTTMicros, and FirstSeen are intentionally excluded so the publisher can
-// skip publishing when no structural change has occurred.
+// Digest produces a stable SHA-256 fingerprint over a published address
+// list: the sorted addrKey of each entry, each followed by a zero byte. It
+// changes iff the set of (proto, host, port, scope) changes, whatever the
+// order the discoverers found them in.
 //
-// Two different publishers that derive the same addresses will produce the
-// same digest, so this is also usable as the freshness-gossip identifier.
-func Digest(addrs []Address) string {
-	// Copy keys and sort so order is deterministic regardless of discoverer order.
-	lines := make([]string, len(addrs))
+// It is the one address fingerprint: the signature's address leg, a delta's
+// BaseDigest, the publisher's publish-on-change guard and the
+// freshness-gossip identifier. Two publishers that publish the same
+// addresses produce the same digest.
+func Digest(addrs []lad.ReachAddress) string {
+	keys := make([]string, len(addrs))
 	for i, a := range addrs {
-		lines[i] = digestLine(a)
+		keys[i] = addrKey(a)
 	}
-	sort.Strings(lines)
-
+	sort.Strings(keys)
 	h := sha256.New()
-	for _, l := range lines {
-		h.Write([]byte(l))
+	for _, k := range keys {
+		h.Write([]byte(k))
 		h.Write([]byte{0})
 	}
-	var sum [32]byte
-	sum32 := h.Sum(nil)
-	copy(sum[:], sum32)
-	return hex.EncodeToString(sum[:])
+	return hex.EncodeToString(h.Sum(nil))
 }
 
-func digestLine(a Address) string {
-	// Deterministic form: proto|host|port|scope|source|family|cap|rp
-	var rp string
-	if len(a.RegionPriority) > 0 {
-		keys := make([]string, 0, len(a.RegionPriority))
-		for k := range a.RegionPriority {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
-		for _, k := range keys {
-			rp += k + ":" + strconv.Itoa(int(a.RegionPriority[k])) + ","
-		}
-	}
-	return a.Proto + "|" + a.Host + "|" + strconv.Itoa(int(a.Port)) +
-		"|" + string(a.Scope) + "|" + a.Source.String() +
-		"|" + string(a.Family) +
-		"|" + strconv.FormatUint(uint64(a.Capabilities), 16) +
-		"|" + rp
+// addrKey is a published address's identity: proto|host|port|scope, every
+// field it has.
+func addrKey(a lad.ReachAddress) string {
+	return a.Proto + "|" + a.Host + "|" + strconv.Itoa(a.Port) + "|" + a.Scope
 }
 
 // DigestShort returns the first 16 hex chars of Digest — enough for a
 // freshness-gossip collision space while keeping the payload tiny.
-func DigestShort(addrs []Address) string {
+func DigestShort(addrs []lad.ReachAddress) string {
 	full := Digest(addrs)
 	if len(full) > 16 {
 		return full[:16]

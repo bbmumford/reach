@@ -61,14 +61,14 @@ func TestCacheHookForgedDeltasDoNotSpendTheVictimsRateBudget(t *testing.T) {
 	hook := NewCacheApplyHook(CacheHookConfig{RatePerMin: 2})
 
 	for i := 0; i < 2; i++ {
-		forged := DeltaRecord{NodeID: victim, SchemaVersion: SchemaVersion | DeltaSchemaFlag, HLC: HLC{Wall: int64(100 + i)}, Epoch: 9, BaseDigest: "b"}
+		forged := DeltaRecord{NodeID: victim, SchemaVersion: SchemaVersion | lad.ReachDeltaSchemaFlag, HLC: HLC{Wall: int64(100 + i)}, Epoch: 9, BaseDigest: "b"}
 		signDelta(&forged, attackerPriv)
 		if err := hook.Check(deltaLedgerRecord(t, forged)); err == nil {
 			t.Fatalf("forged delta %d naming the victim was applied", i)
 		}
 	}
 
-	genuine := DeltaRecord{NodeID: victim, SchemaVersion: SchemaVersion | DeltaSchemaFlag, HLC: HLC{Wall: 1}, Epoch: 5, BaseDigest: "b"}
+	genuine := DeltaRecord{NodeID: victim, SchemaVersion: SchemaVersion | lad.ReachDeltaSchemaFlag, HLC: HLC{Wall: 1}, Epoch: 5, BaseDigest: "b"}
 	signDelta(&genuine, victimPriv)
 	if err := hook.Check(deltaLedgerRecord(t, genuine)); err != nil {
 		t.Fatalf("the victim's own delta after 2 forgeries: %v", err)
