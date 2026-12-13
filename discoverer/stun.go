@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	aether "github.com/ORBTR/aether"
 	"github.com/bbmumford/reach"
 	"github.com/pion/stun/v3"
 )
@@ -49,24 +50,6 @@ type STUNConfig struct {
 	EnabledFunc func(provider string) bool
 }
 
-// NATType classifies the node's NAT behaviour based on RFC 5780 probing.
-// Derived from two Binding Requests against the same STUN server: if the
-// reflexive addresses match for two requests sent from the same local port,
-// the NAT is endpoint-independent; if they differ, it's symmetric.
-//
-// The publisher uses this to decide whether to publish the srflx address:
-// symmetric NATs rewrite the source port per destination, so the reflexive
-// address is useless for peer-to-peer dial. Symmetric nodes advertise only
-// TURN and WSS addresses.
-type NATType string
-
-const (
-	NATUnknown      NATType = ""
-	NATOpen         NATType = "open"            // no NAT / endpoint-independent mapping
-	NATSymmetric    NATType = "symmetric"       // rewrites source port per dest; srflx unusable
-	NATRestricted   NATType = "restricted"      // address-dependent filtering
-)
-
 // STUN discovers the node's server-reflexive address by sending RFC 5389
 // Binding Requests to one or more STUN servers. Probes two servers in
 // sequence to classify NAT behaviour per RFC 5780 §4.3.
@@ -82,8 +65,8 @@ type STUN struct {
 	Base
 	cfg STUNConfig
 
-	mu         sync.Mutex
-	lastNATType NATType
+	mu      sync.Mutex
+	lastNAT aether.NATBehaviour
 }
 
 // NewSTUN constructs a STUN discoverer from a STUNConfig.
@@ -107,10 +90,10 @@ func NewSTUN(cfg STUNConfig) *STUN {
 }
 
 // Discover dials each configured server in turn and returns the first
-// reflexive address observed. When two or more servers are configured,
-// it also classifies NAT type by comparing reflexive mappings (RFC 5780
-// §4.3): matching XOR-MAPPED addresses across distinct servers imply
-// endpoint-independent mapping; differing addresses imply symmetric NAT.
+// reflexive address observed. When two servers answer, it also classifies the
+// NAT's RFC 5780 mapping from the two reflexive addresses
+// (aether.MappingFromBindings); filtering needs tests a binding cannot run and
+// stays unknown.
 func (s *STUN) Discover(ctx context.Context) ([]reach.Address, error) {
 	if len(s.cfg.ServerAddrs) == 0 {
 		return nil, nil
@@ -125,75 +108,74 @@ func (s *STUN) Discover(ctx context.Context) ([]reach.Address, error) {
 		auth = a
 	}
 
+	// The published address carries this node's own UDP port; the mapping is
+	// classified from the reflexive bindings, the IP and port each server saw.
 	var first *reach.Address
-	var second *reach.Address
+	var firstBinding, secondBinding *net.UDPAddr
 	for _, addr := range s.cfg.ServerAddrs {
-		a, err := s.probe(ctx, addr, auth)
+		a, binding, err := s.probe(ctx, addr, auth)
 		if err != nil || a == nil {
 			continue
 		}
 		if first == nil {
-			first = a
+			first, firstBinding = a, binding
 			continue
 		}
-		second = a
+		secondBinding = binding
 		break
 	}
 	if first == nil {
 		return nil, nil
 	}
 
-	natType := NATUnknown
-	if second != nil {
-		if first.Host == second.Host {
-			natType = NATOpen
-		} else {
-			natType = NATSymmetric
-		}
+	var mapping aether.MappingBehaviour
+	if secondBinding != nil {
+		mapping = aether.MappingFromBindings(firstBinding, secondBinding)
 	}
 	s.mu.Lock()
-	s.lastNATType = natType
+	s.lastNAT = aether.NATBehaviour{Mapping: mapping}
 	s.mu.Unlock()
 
-	// Symmetric NAT: srflx address is useless for peers dialling from any
-	// other source (the NAT will rewrite the source port per destination).
-	// Publish with Capabilities=0, low confidence and a tag so the publisher
-	// can downgrade — but do not fully suppress: some peers may still land
-	// via hole-punching if we coordinate via TURN.
-	switch natType {
-	case NATSymmetric:
+	// A destination-dependent mapping gives each peer a different reflexive
+	// address, so the srflx address one server saw is useless to peers dialling
+	// from anywhere else. Publish it with low confidence so the publisher ranks
+	// it below the node's other addresses, but do not suppress it: some peers may
+	// still land through hole-punching coordinated over TURN.
+	switch mapping {
+	case aether.MappingAddressDependent, aether.MappingAddressPortDependent:
 		first.Confidence = 15
-		first.Tags = append(first.Tags, "nat:symmetric")
-	case NATOpen:
+	case aether.MappingEndpointIndependent:
 		first.Confidence = 50
-		first.Tags = append(first.Tags, "nat:open")
 	}
 	return []reach.Address{*first}, nil
 }
 
-// LastNATType returns the most recently classified NAT type (or NATUnknown
-// before the first successful multi-server probe). Consumers that want to
-// react to NAT changes poll this.
-func (s *STUN) LastNATType() NATType {
+// LastNATBehaviour returns the most recent RFC 5780 classification: the mapping
+// two servers' answers showed, unknown before the first two-server probe, and an
+// unknown filtering. Consumers that want to react to NAT changes poll this.
+func (s *STUN) LastNATBehaviour() aether.NATBehaviour {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.lastNATType
+	return s.lastNAT
 }
 
-func (s *STUN) probe(ctx context.Context, serverAddr string, auth STUNAuth) (*reach.Address, error) {
+// probe asks one server for this node's reflexive address. It returns the
+// address to publish (on this node's own UDP port) and the binding the server
+// saw (the reflexive IP and port), which the mapping classification compares.
+func (s *STUN) probe(ctx context.Context, serverAddr string, auth STUNAuth) (*reach.Address, *net.UDPAddr, error) {
 	dialCtx, cancel := context.WithTimeout(ctx, s.cfg.Timeout)
 	defer cancel()
 
 	var d net.Dialer
 	conn, err := d.DialContext(dialCtx, "udp", serverAddr)
 	if err != nil {
-		return nil, fmt.Errorf("stun dial %s: %w", serverAddr, err)
+		return nil, nil, fmt.Errorf("stun dial %s: %w", serverAddr, err)
 	}
 	defer closeAfterUse(conn)
 
 	client, err := stun.NewClient(conn)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer closeAfterUse(client)
 
@@ -210,7 +192,7 @@ func (s *STUN) probe(ctx context.Context, serverAddr string, auth STUNAuth) (*re
 	}
 	message, err := stun.Build(setters...)
 	if err != nil {
-		return nil, fmt.Errorf("stun build: %w", err)
+		return nil, nil, fmt.Errorf("stun build: %w", err)
 	}
 
 	var reflexIP net.IP
@@ -237,13 +219,13 @@ func (s *STUN) probe(ctx context.Context, serverAddr string, auth STUNAuth) (*re
 		cbErr = errors.New("stun: no mapped-address attribute in response")
 	})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if cbErr != nil {
-		return nil, cbErr
+		return nil, nil, cbErr
 	}
 	if reflexIP == nil {
-		return nil, nil
+		return nil, nil, nil
 	}
 
 	family := reach.FamilyIPv6
@@ -261,7 +243,7 @@ func (s *STUN) probe(ctx context.Context, serverAddr string, auth STUNAuth) (*re
 		Confidence: 40, // unverified — a REACH_VERIFY probe must promote to >=60
 		FirstSeen:  time.Now(),
 		Tags:       []string{"stun:" + serverAddr, "reflex_port:" + u16(reflexPort)},
-	}, nil
+	}, &net.UDPAddr{IP: reflexIP, Port: int(reflexPort)}, nil
 }
 
 // StaticSTUNAuth returns an AuthFunc that always returns the same credentials.

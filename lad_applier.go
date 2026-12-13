@@ -34,7 +34,7 @@ var ErrDeltaNodeMismatch = errors.New("reach: delta applier: delta is not by its
 //   - Metadata     = base.Metadata (identity payload is immutable across
 //     address churn — it only changes on a new full
 //     snapshot)
-//   - Region, NATType, NATObserved, Availability, LoadFactor, PubKey,
+//   - Region, NATMapping, NATFiltering, Availability, LoadFactor, PubKey,
 //     Epoch, SchemaVersion = base (unchanged)
 //   - Signature    = CLEARED. The base's signature is over base.Addresses;
 //     after applying ops the record no longer matches

@@ -29,8 +29,8 @@ type ReachRecord struct {
 	Seq           uint64             `json:"seq"`
 	Addresses     []lad.ReachAddress `json:"addrs"`
 	Region        string             `json:"region"`
-	NATType       string             `json:"natType,omitempty"`
-	NATObserved   string             `json:"natObserved,omitempty"`
+	NATMapping    uint8              `json:"natMapping,omitempty"`
+	NATFiltering  uint8              `json:"natFiltering,omitempty"`
 	LatencyMillis int64              `json:"latencyMs,omitempty"`
 	Availability  float64            `json:"availability,omitempty"`
 	LoadFactor    float64            `json:"loadFactor,omitempty"`
