@@ -3,6 +3,7 @@
 package reach
 
 import (
+	aether "github.com/ORBTR/aether"
 	"github.com/pion/ice/v4"
 )
 
@@ -27,7 +28,7 @@ func BuildICECandidates(addrs []Address) []string {
 			continue
 		}
 		network := "udp"
-		if a.Proto != "udp" && a.Proto != "quic" {
+		if p := aether.ParseProtocol(a.Proto); p != aether.ProtoNoise && p != aether.ProtoQUIC {
 			// ICE spec traditionally works over UDP; skip non-UDP for now.
 			continue
 		}

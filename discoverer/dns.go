@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	aether "github.com/ORBTR/aether"
 	"github.com/bbmumford/reach"
 )
 
@@ -16,8 +17,8 @@ import (
 // reveals the egress IP, not the ingress anycast IP) and any platform where
 // the node's public DNS name is stable.
 //
-// Also advertises the hostname itself as a WSS + TLS bootstrap address so
-// peers can dial via :443 even without an IP literal.
+// Also advertises the hostname itself at 443 as a WebSocket ("ws") and a TLS
+// bootstrap ("tls") address so peers can dial it even without an IP literal.
 type DNS struct {
 	Base
 	hostname string
@@ -39,8 +40,9 @@ func NewDNS(hostname string, udpPort uint16) *DNS {
 	}
 }
 
-// Discover resolves the configured hostname and returns one UDP address per
-// resolved IP plus WSS + TLS address entries for the hostname itself.
+// Discover resolves the configured hostname and returns one Noise ("noise")
+// address per resolved IP plus the WebSocket and TLS bootstrap entries for the
+// hostname itself.
 func (d *DNS) Discover(ctx context.Context) ([]reach.Address, error) {
 	if d.hostname == "" {
 		return nil, nil
@@ -66,7 +68,7 @@ func (d *DNS) Discover(ctx context.Context) ([]reach.Address, error) {
 		out = append(out, reach.Address{
 			Host:       ipStr,
 			Port:       d.udpPort,
-			Proto:      "udp",
+			Proto:      aether.ProtoNoise.String(),
 			Scope:      reach.ScopePublic,
 			Family:     family,
 			Source:     reach.SrcDNS,
@@ -75,11 +77,12 @@ func (d *DNS) Discover(ctx context.Context) ([]reach.Address, error) {
 		})
 	}
 
-	// Hostname-as-address for WSS + TLS bootstrap
+	// Hostname-as-address for the WebSocket path and the TLS bootstrap, both
+	// on 443
 	out = append(out, reach.Address{
 		Host:       d.hostname,
 		Port:       443,
-		Proto:      "wss",
+		Proto:      aether.ProtoWebSocket.String(),
 		Scope:      reach.ScopePublic,
 		Family:     reach.FamilyHostname,
 		Source:     reach.SrcDNS,
@@ -88,7 +91,7 @@ func (d *DNS) Discover(ctx context.Context) ([]reach.Address, error) {
 	}, reach.Address{
 		Host:       d.hostname,
 		Port:       443,
-		Proto:      "tls",
+		Proto:      aether.ProtoTLS.String(),
 		Scope:      reach.ScopePublic,
 		Family:     reach.FamilyHostname,
 		Source:     reach.SrcDNS,

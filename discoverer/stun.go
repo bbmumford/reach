@@ -236,7 +236,7 @@ func (s *STUN) probe(ctx context.Context, serverAddr string, auth STUNAuth) (*re
 	return &reach.Address{
 		Host:       reflexIP.String(),
 		Port:       s.cfg.UDPPort, // advertise OUR UDP port, not the STUN-reported port
-		Proto:      "udp",
+		Proto:      aether.ProtoNoise.String(),
 		Scope:      reach.ScopePublic,
 		Family:     family,
 		Source:     reach.SrcSTUN,

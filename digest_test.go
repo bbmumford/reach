@@ -10,8 +10,8 @@ import (
 
 func TestDigestStableUnderReorder(t *testing.T) {
 	a := []lad.ReachAddress{
-		{Proto: "udp", Host: "1.2.3.4", Port: 41641, Scope: "public"},
-		{Proto: "wss", Host: "node.example", Port: 443, Scope: "public"},
+		{Proto: "noise", Host: "1.2.3.4", Port: 41641, Scope: "public"},
+		{Proto: "ws", Host: "node.example", Port: 443, Scope: "public"},
 	}
 	b := []lad.ReachAddress{a[1], a[0]}
 	if Digest(a) != Digest(b) {
@@ -20,12 +20,12 @@ func TestDigestStableUnderReorder(t *testing.T) {
 }
 
 func TestDigestChangesOnFieldChange(t *testing.T) {
-	base := lad.ReachAddress{Proto: "udp", Host: "1.2.3.4", Port: 41641, Scope: "public"}
+	base := lad.ReachAddress{Proto: "noise", Host: "1.2.3.4", Port: 41641, Scope: "public"}
 	for name, m := range map[string]lad.ReachAddress{
-		"host":  {Proto: "udp", Host: "1.2.3.5", Port: 41641, Scope: "public"},
-		"port":  {Proto: "udp", Host: "1.2.3.4", Port: 41642, Scope: "public"},
+		"host":  {Proto: "noise", Host: "1.2.3.5", Port: 41641, Scope: "public"},
+		"port":  {Proto: "noise", Host: "1.2.3.4", Port: 41642, Scope: "public"},
 		"proto": {Proto: "tls", Host: "1.2.3.4", Port: 41641, Scope: "public"},
-		"scope": {Proto: "udp", Host: "1.2.3.4", Port: 41641, Scope: "private"},
+		"scope": {Proto: "noise", Host: "1.2.3.4", Port: 41641, Scope: "private"},
 	} {
 		if Digest([]lad.ReachAddress{base}) == Digest([]lad.ReachAddress{m}) {
 			t.Errorf("Digest did not change when the %s changed", name)
@@ -38,9 +38,9 @@ func TestDigestChangesOnFieldChange(t *testing.T) {
 // same list and the same digest.
 func TestPublishedDigestIgnoresVolatileFields(t *testing.T) {
 	now := nowForTest()
-	a := Address{Proto: "udp", Host: "1.2.3.4", Port: 41641, Scope: ScopePublic, Source: SrcDNS,
+	a := Address{Proto: "noise", Host: "1.2.3.4", Port: 41641, Scope: ScopePublic, Source: SrcDNS,
 		RTTMicros: 100, LastVerified: now, FirstSeen: now}
-	b := Address{Proto: "udp", Host: "1.2.3.4", Port: 41641, Scope: ScopePublic, Source: SrcDNS,
+	b := Address{Proto: "noise", Host: "1.2.3.4", Port: 41641, Scope: ScopePublic, Source: SrcDNS,
 		RTTMicros: 9999, LastVerified: now.Add(-10), FirstSeen: now.Add(-100)}
 	p := &Publisher{}
 	fa, _, _ := p.publishable([]Address{a})

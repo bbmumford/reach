@@ -134,7 +134,7 @@ func TestFreshnessClient_AnnounceSuppressedWhenCacheHasMatchingDigest(t *testing
 
 	// Seed the cache with a record whose address-set hashes to a known digest.
 	peerAddrs := []lad.ReachAddress{
-		{Host: "1.1.1.1", Port: 9000, Proto: "udp", Scope: "public"},
+		{Host: "1.1.1.1", Port: 9000, Proto: "noise", Scope: "public"},
 	}
 	peerDigest := Digest(peerAddrs)
 	peerRec := ReachRecord{

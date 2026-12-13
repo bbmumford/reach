@@ -14,8 +14,8 @@ func TestOrgSealRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	addrs := []Address{
-		{Host: "fdaa:0:1::2", Port: 41641, Proto: "udp", Scope: ScopePrivate, Source: SrcInterface},
-		{Host: "10.0.0.5", Port: 41641, Proto: "udp", Scope: ScopePrivate, Source: SrcInterface},
+		{Host: "fdaa:0:1::2", Port: 41641, Proto: "noise", Scope: ScopePrivate, Source: SrcInterface},
+		{Host: "10.0.0.5", Port: 41641, Proto: "noise", Scope: ScopePrivate, Source: SrcInterface},
 	}
 	section, err := SealGroup(addrs, key)
 	if err != nil {
@@ -42,7 +42,7 @@ func TestOrgSealWrongKeyRejected(t *testing.T) {
 	key2 := GroupKey{ID: "k1", Key: make([]byte, 32)}
 	_, _ = rand.Read(key2.Key)
 
-	addrs := []Address{{Host: "1.2.3.4", Port: 41641, Proto: "udp", Scope: ScopePrivate, Source: SrcInterface}}
+	addrs := []Address{{Host: "1.2.3.4", Port: 41641, Proto: "noise", Scope: ScopePrivate, Source: SrcInterface}}
 	section, err := SealGroup(addrs, key1)
 	if err != nil {
 		t.Fatal(err)

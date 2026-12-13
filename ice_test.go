@@ -18,18 +18,18 @@ import (
 // preference because the TURN discoverer allocates over UDP.
 func TestBuildICECandidatesWritesOneLinePerUDPAddress(t *testing.T) {
 	addrs := []Address{
-		{Host: "10.0.0.5", Port: 4242, Proto: "udp", Scope: ScopePrivate, Source: SrcInterface},
+		{Host: "10.0.0.5", Port: 4242, Proto: "noise", Scope: ScopePrivate, Source: SrcInterface},
 		{Host: "203.0.113.7", Port: 5000, Proto: "quic", Scope: ScopePublic, Source: SrcSTUN},
-		{Host: "198.51.100.9", Port: 3478, Proto: "udp", Scope: ScopePublic, Source: SrcTURN},
-		{Host: "2001:db8::1", Port: 9000, Proto: "udp", Scope: ScopePublic, Source: SrcStatic},
-		{Host: "192.0.2.10", Port: 7000, Proto: "udp", Scope: ScopePublic, Source: SrcReflection},
+		{Host: "198.51.100.9", Port: 3478, Proto: "noise", Scope: ScopePublic, Source: SrcTURN},
+		{Host: "2001:db8::1", Port: 9000, Proto: "noise", Scope: ScopePublic, Source: SrcStatic},
+		{Host: "192.0.2.10", Port: 7000, Proto: "noise", Scope: ScopePublic, Source: SrcReflection},
 		// Left out: no port, no host, a transport ICE does not carry, a
 		// source with no candidate type, and a name that is not an IP.
-		{Host: "10.0.0.6", Port: 0, Proto: "udp", Source: SrcInterface},
-		{Host: "", Port: 4243, Proto: "udp", Source: SrcInterface},
-		{Host: "10.0.0.7", Port: 443, Proto: "wss", Source: SrcInterface},
-		{Host: "10.0.0.8", Port: 4244, Proto: "udp", Source: SrcUPnP},
-		{Host: "node.example.com", Port: 4245, Proto: "udp", Source: SrcDNS},
+		{Host: "10.0.0.6", Port: 0, Proto: "noise", Source: SrcInterface},
+		{Host: "", Port: 4243, Proto: "noise", Source: SrcInterface},
+		{Host: "10.0.0.7", Port: 443, Proto: "ws", Source: SrcInterface},
+		{Host: "10.0.0.8", Port: 4244, Proto: "noise", Source: SrcUPnP},
+		{Host: "node.example.com", Port: 4245, Proto: "noise", Source: SrcDNS},
 	}
 	want := []string{
 		"h1 1 udp 2130706431 10.0.0.5 4242 typ host",
@@ -156,7 +156,7 @@ func gatherAsAddresses(t *testing.T, agent *ice.Agent) []Address {
 		addrs = append(addrs, Address{
 			Host:   c.Address(),
 			Port:   uint16(c.Port()),
-			Proto:  "udp",
+			Proto:  "noise",
 			Scope:  ScopeLoopback,
 			Source: SrcInterface,
 		})

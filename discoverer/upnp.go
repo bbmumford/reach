@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	aether "github.com/ORBTR/aether"
 	"github.com/bbmumford/reach"
 )
 
@@ -70,7 +71,7 @@ func (u *UPnP) Discover(ctx context.Context) ([]reach.Address, error) {
 	return []reach.Address{{
 		Host:         externalIP,
 		Port:         u.udpPort,
-		Proto:        "udp",
+		Proto:        aether.ProtoNoise.String(),
 		Scope:        reach.ScopePublic,
 		Family:       family,
 		Source:       reach.SrcUPnP,
@@ -139,9 +140,9 @@ func parseSSDPLocation(data []byte) string {
 // the WANIPConnection:1 controlURL. XML parsing is done with regexp to
 // avoid pulling in encoding/xml for a simple one-shot use.
 var (
-	serviceBlockRE  = regexp.MustCompile(`(?is)<service>(.*?)</service>`)
-	serviceTypeRE   = regexp.MustCompile(`(?is)<serviceType>([^<]+)</serviceType>`)
-	controlURLRE    = regexp.MustCompile(`(?is)<controlURL>([^<]+)</controlURL>`)
+	serviceBlockRE   = regexp.MustCompile(`(?is)<service>(.*?)</service>`)
+	serviceTypeRE    = regexp.MustCompile(`(?is)<serviceType>([^<]+)</serviceType>`)
+	controlURLRE     = regexp.MustCompile(`(?is)<controlURL>([^<]+)</controlURL>`)
 	wanIPServiceType = "urn:schemas-upnp-org:service:WANIPConnection:1"
 )
 

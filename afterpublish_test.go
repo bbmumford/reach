@@ -18,7 +18,7 @@ func TestAfterPublishFiresOnInitialPublish(t *testing.T) {
 	_, priv, _ := ed25519.GenerateKey(rand.Reader)
 	mem := &memLedger{}
 	addrs := []Address{
-		{Host: "1.2.3.4", Port: 41641, Proto: "udp", Scope: ScopePublic, Source: SrcStatic, Confidence: 100},
+		{Host: "1.2.3.4", Port: 41641, Proto: "noise", Scope: ScopePublic, Source: SrcStatic, Confidence: 100},
 	}
 	disc := &staticDiscoverer{name: "static-test", source: SrcStatic, addrs: addrs}
 
@@ -74,7 +74,7 @@ func TestAfterPublishNotFiredOnSkip(t *testing.T) {
 	_, priv, _ := ed25519.GenerateKey(rand.Reader)
 	mem := &memLedger{}
 	addrs := []Address{
-		{Host: "1.2.3.4", Port: 41641, Proto: "udp", Scope: ScopePublic, Source: SrcStatic, Confidence: 100},
+		{Host: "1.2.3.4", Port: 41641, Proto: "noise", Scope: ScopePublic, Source: SrcStatic, Confidence: 100},
 	}
 	disc := &staticDiscoverer{name: "static-test", source: SrcStatic, addrs: addrs}
 
@@ -116,7 +116,7 @@ func TestAfterPublishRunsOutsideLock(t *testing.T) {
 	_, priv, _ := ed25519.GenerateKey(rand.Reader)
 	mem := &memLedger{}
 	addrs := []Address{
-		{Host: "9.9.9.9", Port: 41641, Proto: "udp", Scope: ScopePublic, Source: SrcStatic, Confidence: 100},
+		{Host: "9.9.9.9", Port: 41641, Proto: "noise", Scope: ScopePublic, Source: SrcStatic, Confidence: 100},
 	}
 	disc := &staticDiscoverer{name: "static-test", source: SrcStatic, addrs: addrs}
 

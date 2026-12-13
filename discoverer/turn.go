@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	aether "github.com/ORBTR/aether"
 	"github.com/bbmumford/reach"
 	"github.com/pion/turn/v4"
 	"golang.org/x/crypto/hkdf"
@@ -43,20 +44,20 @@ type CredentialFunc func(ctx context.Context) (Credential, error)
 //
 // Credentials are fully pluggable via TURNConfig. Three common modes:
 //
-//   1. Static long-term: set TURNConfig.Username + TURNConfig.Password.
-//      Works with any TURN server configured for static users.
+//  1. Static long-term: set TURNConfig.Username + TURNConfig.Password.
+//     Works with any TURN server configured for static users.
 //
-//   2. Standard TURN REST API (RFC draft-uberti-behave-turn-rest): supply a
-//      CredentialFunc that computes
-//        password = base64(HMAC-SHA1(shared_secret, username))
-//      where username = "{expiry}:{userID}" and shared_secret is configured
-//      on both client and server. The helper StandardRESTCredentials() builds
-//      this for you.
+//  2. Standard TURN REST API (RFC draft-uberti-behave-turn-rest): supply a
+//     CredentialFunc that computes
+//     password = base64(HMAC-SHA1(shared_secret, username))
+//     where username = "{expiry}:{userID}" and shared_secret is configured
+//     on both client and server. The helper StandardRESTCredentials() builds
+//     this for you.
 //
-//   3. Custom schemes (partition-keyed HKDF, mTLS, etc.): supply your own
-//      CredentialFunc. Helpers HKDFHMACCredentials() and BuildTURNPassword()
-//      cover the HKDF-derived-secret variant that some multi-partition relays
-//      (including ORBTR's relay.orbtr.io) use.
+//  3. Custom schemes (partition-keyed HKDF, mTLS, etc.): supply your own
+//     CredentialFunc. Helpers HKDFHMACCredentials() and BuildTURNPassword()
+//     cover the HKDF-derived-secret variant that some multi-partition relays
+//     (including ORBTR's relay.orbtr.io) use.
 type TURN struct {
 	Base
 
@@ -79,8 +80,8 @@ type allocation struct {
 
 // TURNConfig configures a TURN discoverer. Pick exactly ONE of:
 //
-//   a) Username + Password (static long-term credentials)
-//   b) CredentialFunc       (dynamic, called per allocation)
+//	a) Username + Password (static long-term credentials)
+//	b) CredentialFunc       (dynamic, called per allocation)
 type TURNConfig struct {
 	// ServerAddr is the host:port of the TURN server (UDP).
 	ServerAddr string
@@ -248,18 +249,18 @@ func (t *TURN) addressFrom(a *allocation) reach.Address {
 	regionPriority["*"] = 20
 
 	return reach.Address{
-		Host:       host,
-		Port:       uint16(port),
-		Proto:      "udp",
-		Scope:      reach.ScopePublic,
-		Family:     family,
-		Source:     reach.SrcTURN,
-		Confidence: 60, // relay literally owns the socket — high trust
-		FirstSeen:  time.Now(),
-		ExpiresAt:  a.expires,
+		Host:           host,
+		Port:           uint16(port),
+		Proto:          aether.ProtoNoise.String(),
+		Scope:          reach.ScopePublic,
+		Family:         family,
+		Source:         reach.SrcTURN,
+		Confidence:     60, // relay literally owns the socket — high trust
+		FirstSeen:      time.Now(),
+		ExpiresAt:      a.expires,
 		RegionPriority: regionPriority,
-		Capabilities: reach.CapRelay,
-		Tags:       []string{"turn:" + t.serverAddr},
+		Capabilities:   reach.CapRelay,
+		Tags:           []string{"turn:" + t.serverAddr},
 	}
 }
 

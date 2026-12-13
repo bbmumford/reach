@@ -23,8 +23,8 @@ import (
 func TestLadCacheDeltaApplier_EndToEnd(t *testing.T) {
 	// Build a base ReachRecord manually (skipping publisher machinery).
 	baseAddrs := []lad.ReachAddress{
-		{Host: "1.1.1.1", Port: 9000, Proto: "udp", Scope: "public"},
-		{Host: "2.2.2.2", Port: 9000, Proto: "udp", Scope: "public"},
+		{Host: "1.1.1.1", Port: 9000, Proto: "noise", Scope: "public"},
+		{Host: "2.2.2.2", Port: 9000, Proto: "noise", Scope: "public"},
 	}
 	alicePub, alicePriv := seededKey(0xa1)
 	alice := meshNodeID(alicePub)
@@ -48,7 +48,7 @@ func TestLadCacheDeltaApplier_EndToEnd(t *testing.T) {
 
 	// Build a delta: remove 1.1.1.1, add 3.3.3.3.
 	baseDigest := Digest(baseAddrs)
-	newAddr := lad.ReachAddress{Host: "3.3.3.3", Port: 9000, Proto: "udp", Scope: "public"}
+	newAddr := lad.ReachAddress{Host: "3.3.3.3", Port: 9000, Proto: "noise", Scope: "public"}
 	delta := DeltaRecord{
 		NodeID:        alice,
 		SchemaVersion: SchemaVersion | lad.ReachDeltaSchemaFlag,
@@ -106,7 +106,7 @@ func TestLadCacheDeltaApplier_BaseMismatch(t *testing.T) {
 	alicePub, alicePriv := seededKey(0xa1)
 	base := ReachRecord{
 		NodeID:    meshNodeID(alicePub),
-		Addresses: []lad.ReachAddress{{Host: "1.1.1.1", Port: 9000, Proto: "udp", Scope: "public"}},
+		Addresses: []lad.ReachAddress{{Host: "1.1.1.1", Port: 9000, Proto: "noise", Scope: "public"}},
 	}
 	Sign(&base, alicePriv)
 	baseBody, _ := json.Marshal(&base)
@@ -115,7 +115,7 @@ func TestLadCacheDeltaApplier_BaseMismatch(t *testing.T) {
 		NodeID:        base.NodeID,
 		SchemaVersion: SchemaVersion | lad.ReachDeltaSchemaFlag,
 		BaseDigest:    "digest-of-some-other-base",
-		Ops:           []DeltaEntry{{Op: DeltaRemove, AddrKey: "udp|foo|1|public"}},
+		Ops:           []DeltaEntry{{Op: DeltaRemove, AddrKey: "noise|foo|1|public"}},
 	}
 	signDelta(&delta, alicePriv)
 	deltaBody, _ := MarshalDelta(&delta)

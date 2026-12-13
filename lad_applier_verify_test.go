@@ -16,14 +16,14 @@ import (
 // delta against it adding one address, unsigned.
 func signedBaseAndDelta(t *testing.T, authorPub ed25519.PublicKey, authorPriv ed25519.PrivateKey) ([]byte, DeltaRecord) {
 	t.Helper()
-	addrs := []lad.ReachAddress{{Host: "1.1.1.1", Port: 9000, Proto: "udp", Scope: "public"}}
+	addrs := []lad.ReachAddress{{Host: "1.1.1.1", Port: 9000, Proto: "noise", Scope: "public"}}
 	base := ReachRecord{NodeID: meshNodeID(authorPub), Partition: "p1", Addresses: addrs, SchemaVersion: SchemaVersion}
 	Sign(&base, authorPriv)
 	body, err := json.Marshal(&base)
 	if err != nil {
 		t.Fatal(err)
 	}
-	evil := lad.ReachAddress{Host: "6.6.6.6", Port: 9000, Proto: "udp", Scope: "public"}
+	evil := lad.ReachAddress{Host: "6.6.6.6", Port: 9000, Proto: "noise", Scope: "public"}
 	return body, DeltaRecord{
 		NodeID:        base.NodeID,
 		Partition:     "p1",

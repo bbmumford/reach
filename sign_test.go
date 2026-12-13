@@ -27,7 +27,7 @@ func TestSignVerifyRoundTrip(t *testing.T) {
 		Epoch:         42,
 		Region:        "iad",
 		Addresses: []lad.ReachAddress{
-			{Host: "1.2.3.4", Port: 41641, Proto: "udp", Scope: "public"},
+			{Host: "1.2.3.4", Port: 41641, Proto: "noise", Scope: "public"},
 		},
 		UpdatedAt: time.Now(),
 		ExpiresAt: time.Now().Add(time.Hour),
@@ -46,14 +46,14 @@ func TestVerifyRejectsTamperedAddresses(t *testing.T) {
 		SchemaVersion: 1,
 		HLC:           HLC{Wall: 1},
 		Addresses: []lad.ReachAddress{
-			{Host: "1.2.3.4", Port: 41641, Proto: "udp", Scope: "public"},
+			{Host: "1.2.3.4", Port: 41641, Proto: "noise", Scope: "public"},
 		},
 	}
 	Sign(&rec, priv)
 
 	// Mutate an address post-signature — signature must no longer verify.
 	rec.Addresses = []lad.ReachAddress{
-		{Host: "9.9.9.9", Port: 41641, Proto: "udp", Scope: "public"},
+		{Host: "9.9.9.9", Port: 41641, Proto: "noise", Scope: "public"},
 	}
 	if err := Verify(rec); !errors.Is(err, ErrSignatureInvalid) {
 		t.Fatalf("expected ErrSignatureInvalid, got %v", err)

@@ -67,7 +67,7 @@ type ReachRecord struct {
 type Address struct {
 	Host           string           `json:"h"`
 	Port           uint16           `json:"p"`
-	Proto          string           `json:"pr"`          // udp|quic|wss|tls|grpc
+	Proto          string           `json:"pr"`          // aether.Protocol's name: noise|quic|ws|grpc|tcp|tls
 	Scope          Scope            `json:"s"`           // public|private|group|loopback
 	Family         Family           `json:"f,omitempty"` // ipv4|ipv6|hostname
 	Source         AddressSource    `json:"src"`         // dns|stun|iface|reflection|static|turn|imds

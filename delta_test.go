@@ -14,14 +14,14 @@ import (
 
 func TestComputeDeltaRoundTrip(t *testing.T) {
 	prev := []lad.ReachAddress{
-		{Host: "1.2.3.4", Port: 41641, Proto: "udp", Scope: "public"},
-		{Host: "10.0.0.5", Port: 41641, Proto: "udp", Scope: "private"},
+		{Host: "1.2.3.4", Port: 41641, Proto: "noise", Scope: "public"},
+		{Host: "10.0.0.5", Port: 41641, Proto: "noise", Scope: "private"},
 	}
 	next := []lad.ReachAddress{
 		// 1.2.3.4 removed
-		{Host: "10.0.0.5", Port: 41641, Proto: "udp", Scope: "private"},
+		{Host: "10.0.0.5", Port: 41641, Proto: "noise", Scope: "private"},
 		// 5.6.7.8 added
-		{Host: "5.6.7.8", Port: 41641, Proto: "udp", Scope: "public"},
+		{Host: "5.6.7.8", Port: 41641, Proto: "noise", Scope: "public"},
 	}
 	ops := computeDelta(prev, next)
 	if len(ops) != 2 {
@@ -40,8 +40,8 @@ func TestComputeDeltaRoundTrip(t *testing.T) {
 // An address that moves to another scope is a remove of the old entry and an
 // add of the new one: a published address is its whole key.
 func TestComputeDeltaScopeChangeIsRemoveAndAdd(t *testing.T) {
-	prev := []lad.ReachAddress{{Host: "1.2.3.4", Port: 41641, Proto: "udp", Scope: "public"}}
-	next := []lad.ReachAddress{{Host: "1.2.3.4", Port: 41641, Proto: "udp", Scope: "private"}}
+	prev := []lad.ReachAddress{{Host: "1.2.3.4", Port: 41641, Proto: "noise", Scope: "public"}}
+	next := []lad.ReachAddress{{Host: "1.2.3.4", Port: 41641, Proto: "noise", Scope: "private"}}
 	ops := computeDelta(prev, next)
 	if len(ops) != 2 || ops[0].Op == ops[1].Op {
 		t.Fatalf("ops = %+v, want one add and one remove", ops)
@@ -52,8 +52,8 @@ func TestComputeDeltaScopeChangeIsRemoveAndAdd(t *testing.T) {
 }
 
 func TestApplyDeltaBaseMismatch(t *testing.T) {
-	prev := []lad.ReachAddress{{Host: "1.2.3.4", Port: 41641, Proto: "udp", Scope: "public"}}
-	next := []lad.ReachAddress{{Host: "5.6.7.8", Port: 41641, Proto: "udp", Scope: "public"}}
+	prev := []lad.ReachAddress{{Host: "1.2.3.4", Port: 41641, Proto: "noise", Scope: "public"}}
+	next := []lad.ReachAddress{{Host: "5.6.7.8", Port: 41641, Proto: "noise", Scope: "public"}}
 	drec := DeltaRecord{BaseDigest: "wrong-digest", Ops: computeDelta(prev, next)}
 	if _, err := ApplyDelta(prev, drec); !errors.Is(err, ErrDeltaBaseMismatch) {
 		t.Fatalf("expected ErrDeltaBaseMismatch, got %v", err)
@@ -63,8 +63,8 @@ func TestApplyDeltaBaseMismatch(t *testing.T) {
 // An add whose key is not its address's own, an add with no address, and an
 // op of an unknown kind each refuse the whole delta.
 func TestApplyDeltaRefusesAMismatchedOp(t *testing.T) {
-	base := []lad.ReachAddress{{Host: "1.2.3.4", Port: 41641, Proto: "udp", Scope: "public"}}
-	other := lad.ReachAddress{Host: "6.6.6.6", Port: 41641, Proto: "udp", Scope: "public"}
+	base := []lad.ReachAddress{{Host: "1.2.3.4", Port: 41641, Proto: "noise", Scope: "public"}}
+	other := lad.ReachAddress{Host: "6.6.6.6", Port: 41641, Proto: "noise", Scope: "public"}
 	for name, op := range map[string]DeltaEntry{
 		"rekeyed add": {Op: DeltaAdd, AddrKey: addrKey(base[0]), Addr: &other},
 		"empty add":   {Op: DeltaAdd, AddrKey: addrKey(other)},
@@ -78,7 +78,7 @@ func TestApplyDeltaRefusesAMismatchedOp(t *testing.T) {
 
 func TestDeltaSignVerifyRoundTrip(t *testing.T) {
 	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
-	a := lad.ReachAddress{Host: "1.2.3.4", Port: 41641, Proto: "udp", Scope: "public"}
+	a := lad.ReachAddress{Host: "1.2.3.4", Port: 41641, Proto: "noise", Scope: "public"}
 	drec := DeltaRecord{
 		NodeID:        meshNodeID(pub),
 		Partition:     "t1",

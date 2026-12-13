@@ -9,6 +9,7 @@ import (
 	"os"
 	"time"
 
+	aether "github.com/ORBTR/aether"
 	"github.com/bbmumford/reach"
 )
 
@@ -63,7 +64,7 @@ func (i *Interface) Discover(_ context.Context) ([]reach.Address, error) {
 				out = append(out, reach.Address{
 					Host:       hostIP,
 					Port:       i.udpPort,
-					Proto:      "udp",
+					Proto:      aether.ProtoNoise.String(),
 					Scope:      reach.ScopePrivate,
 					Family:     family,
 					Source:     reach.SrcInterface,
@@ -107,7 +108,7 @@ func (i *Interface) Discover(_ context.Context) ([]reach.Address, error) {
 			out = append(out, reach.Address{
 				Host:       ip.String(),
 				Port:       i.udpPort,
-				Proto:      "udp",
+				Proto:      aether.ProtoNoise.String(),
 				Scope:      reach.ScopePrivate,
 				Family:     family,
 				Source:     reach.SrcInterface,

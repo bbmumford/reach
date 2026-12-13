@@ -32,7 +32,7 @@ func verifyPost(h http.Handler, body []byte) *httptest.ResponseRecorder {
 // The verify handler serves only a caller its mount authorizes, and reads no
 // body past its bound.
 func TestServeVerifyHTTPServesOnlyAnAuthorizedCaller(t *testing.T) {
-	body, _ := json.Marshal(VerifyRequest{Nonce: []byte("n"), TargetAddr: Address{Proto: "udp", Host: "203.0.113.5", Port: 9000}})
+	body, _ := json.Marshal(VerifyRequest{Nonce: []byte("n"), TargetAddr: Address{Proto: "noise", Host: "203.0.113.5", Port: 9000}})
 	v := &countingVerifier{}
 	for name, authorize := range map[string]func(*http.Request) error{
 		"no authorizer":         nil,
@@ -92,7 +92,7 @@ func TestDefaultVerifierDialsOnlyAPublicAddress(t *testing.T) {
 		{Proto: "tcp", Host: "fdaa::1", Port: 80},
 		{Proto: "tcp", Host: "169.254.169.254", Port: 80},
 		{Proto: "tcp", Host: "0.0.0.0", Port: port},
-		{Proto: "udp", Host: "224.0.0.1", Port: 80},
+		{Proto: "noise", Host: "224.0.0.1", Port: 80},
 		{Proto: "unix", Host: "203.0.113.5", Port: 80},
 		{Proto: "tcp", Host: "203.0.113.5", Port: 0},
 	} {

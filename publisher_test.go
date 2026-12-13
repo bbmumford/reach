@@ -65,7 +65,7 @@ func TestPublisherDigestSkip(t *testing.T) {
 	_, priv, _ := ed25519.GenerateKey(rand.Reader)
 	mem := &memLedger{}
 	addrs := []Address{
-		{Host: "1.2.3.4", Port: 41641, Proto: "udp", Scope: ScopePublic, Source: SrcStatic, Confidence: 100},
+		{Host: "1.2.3.4", Port: 41641, Proto: "noise", Scope: ScopePublic, Source: SrcStatic, Confidence: 100},
 	}
 	disc := &staticDiscoverer{name: "static-test", source: SrcStatic, addrs: addrs}
 
@@ -98,7 +98,7 @@ func TestPublisherSignAndICE(t *testing.T) {
 	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
 	mem := &memLedger{}
 	addrs := []Address{
-		{Host: "1.2.3.4", Port: 41641, Proto: "udp", Scope: ScopePublic, Source: SrcDNS, Confidence: 70},
+		{Host: "1.2.3.4", Port: 41641, Proto: "noise", Scope: ScopePublic, Source: SrcDNS, Confidence: 70},
 	}
 	disc := &staticDiscoverer{name: "dns", source: SrcDNS, addrs: addrs}
 
@@ -146,7 +146,7 @@ func TestPublisherDeltaAfterSnapshot(t *testing.T) {
 	_, priv, _ := ed25519.GenerateKey(rand.Reader)
 	mem := &memLedger{}
 	addrs := []Address{
-		{Host: "1.2.3.4", Port: 41641, Proto: "udp", Scope: ScopePublic, Source: SrcDNS, Confidence: 70},
+		{Host: "1.2.3.4", Port: 41641, Proto: "noise", Scope: ScopePublic, Source: SrcDNS, Confidence: 70},
 	}
 	disc := &staticDiscoverer{name: "dns", source: SrcDNS, addrs: addrs}
 
@@ -166,7 +166,7 @@ func TestPublisherDeltaAfterSnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Second publish with CHANGED addrs = delta.
-	disc.addrs = append(addrs, Address{Host: "5.6.7.8", Port: 41641, Proto: "udp", Scope: ScopePublic, Source: SrcDNS, Confidence: 70})
+	disc.addrs = append(addrs, Address{Host: "5.6.7.8", Port: 41641, Proto: "noise", Scope: ScopePublic, Source: SrcDNS, Confidence: 70})
 	if err := pub.publishOnce(context.Background(), PublishReasonTimer); err != nil {
 		t.Fatal(err)
 	}
@@ -202,8 +202,8 @@ func TestPublisherSealsPrivateAddressesOutOfTheList(t *testing.T) {
 	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
 	mem := &memLedger{}
 	addrs := []Address{
-		{Host: "1.2.3.4", Port: 41641, Proto: "udp", Scope: ScopePublic, Source: SrcDNS, Confidence: 70},
-		{Host: "10.0.0.5", Port: 41641, Proto: "udp", Scope: ScopePrivate, Source: SrcInterface, Confidence: 80},
+		{Host: "1.2.3.4", Port: 41641, Proto: "noise", Scope: ScopePublic, Source: SrcDNS, Confidence: 70},
+		{Host: "10.0.0.5", Port: 41641, Proto: "noise", Scope: ScopePrivate, Source: SrcInterface, Confidence: 80},
 	}
 	p, err := NewPublisher(Config{
 		NodeID:      meshNodeID(pub),
@@ -243,7 +243,7 @@ func TestPublisherSkipsAChangeTheListDoesNotCarry(t *testing.T) {
 	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
 	mem := &memLedger{}
 	disc := &staticDiscoverer{name: "dns", source: SrcDNS, addrs: []Address{
-		{Host: "1.2.3.4", Port: 41641, Proto: "udp", Scope: ScopePublic, Source: SrcDNS, Confidence: 70},
+		{Host: "1.2.3.4", Port: 41641, Proto: "noise", Scope: ScopePublic, Source: SrcDNS, Confidence: 70},
 	}}
 	p, err := NewPublisher(Config{NodeID: meshNodeID(pub), Signer: priv, Ledger: mem, Discoverers: []Discoverer{disc}})
 	if err != nil {
@@ -254,7 +254,7 @@ func TestPublisherSkipsAChangeTheListDoesNotCarry(t *testing.T) {
 	}
 	disc.mu.Lock()
 	disc.addrs = []Address{
-		{Host: "1.2.3.4", Port: 41641, Proto: "udp", Scope: ScopePublic, Source: SrcStatic, Confidence: 70,
+		{Host: "1.2.3.4", Port: 41641, Proto: "noise", Scope: ScopePublic, Source: SrcStatic, Confidence: 70,
 			Capabilities: 1, RegionPriority: map[string]uint8{"iad": 90}},
 	}
 	disc.mu.Unlock()

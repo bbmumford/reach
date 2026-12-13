@@ -14,6 +14,8 @@ import (
 	"net/netip"
 	"strconv"
 	"time"
+
+	aether "github.com/ORBTR/aether"
 )
 
 // maxVerifyBodyBytes bounds a VerifyRequest a handler reads and a
@@ -58,7 +60,7 @@ func NewHTTPVerifyTransport(peerURL func(nodeID string) (string, bool)) *HTTPVer
 		Client: &http.Client{
 			Timeout: 5 * time.Second,
 			Transport: &http.Transport{
-				DialContext: (&net.Dialer{Timeout: 2 * time.Second}).DialContext,
+				DialContext:       (&net.Dialer{Timeout: 2 * time.Second}).DialContext,
 				DisableKeepAlives: true, // each probe is one-shot
 			},
 		},
@@ -172,12 +174,17 @@ const (
 )
 
 // probeTarget returns the dial network and address for a, or false when a is
-// not a target DefaultVerifier dials: the protocol must be udp or tcp, the host
-// an IP literal (a name could resolve anywhere), the port in 1-65535, and the
-// address public unicast, so not loopback, link-local (169.254.169.254 among
-// them), private, multicast or unspecified.
+// not a target DefaultVerifier dials: the protocol must be noise (dialled over
+// udp) or tcp, the host an IP literal (a name could resolve anywhere), the port
+// in 1-65535, and the address public unicast, so not loopback, link-local
+// (169.254.169.254 among them), private, multicast or unspecified.
 func probeTarget(a Address) (network, addr string, ok bool) {
-	if a.Proto != "udp" && a.Proto != "tcp" {
+	switch aether.ParseProtocol(a.Proto) {
+	case aether.ProtoNoise:
+		network = "udp"
+	case aether.ProtoTCP:
+		network = "tcp"
+	default:
 		return "", "", false
 	}
 	ip, err := netip.ParseAddr(a.Host)
@@ -191,7 +198,7 @@ func probeTarget(a Address) (network, addr string, ok bool) {
 	if a.Port == 0 {
 		return "", "", false
 	}
-	return a.Proto, net.JoinHostPort(ip.String(), strconv.Itoa(int(a.Port))), true
+	return network, net.JoinHostPort(ip.String(), strconv.Itoa(int(a.Port))), true
 }
 
 // Verify performs the dial-probe and returns the result.

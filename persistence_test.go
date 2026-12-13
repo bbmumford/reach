@@ -20,7 +20,7 @@ func TestRestartRestoresThePublishedDigest(t *testing.T) {
 	cfg := func(mem *memLedger) Config {
 		return Config{NodeID: meshNodeID(pub), Signer: priv, Ledger: mem, PersistPath: path,
 			Discoverers: []Discoverer{&staticDiscoverer{name: "dns", source: SrcDNS, addrs: []Address{
-				{Host: "1.2.3.4", Port: 41641, Proto: "udp", Scope: ScopePublic, Source: SrcDNS, Confidence: 70},
+				{Host: "1.2.3.4", Port: 41641, Proto: "noise", Scope: ScopePublic, Source: SrcDNS, Confidence: 70},
 			}}}}
 	}
 	mem := &memLedger{}

@@ -10,6 +10,7 @@ import (
 	"os"
 	"time"
 
+	aether "github.com/ORBTR/aether"
 	"github.com/bbmumford/reach"
 )
 
@@ -100,7 +101,7 @@ func (p *Platform) discoverFly() []reach.Address {
 	return []reach.Address{{
 		Host:         ip,
 		Port:         p.udpPort,
-		Proto:        "udp",
+		Proto:        aether.ProtoNoise.String(),
 		Scope:        reach.ScopePublic,
 		Family:       family,
 		Source:       reach.SrcPlatformEnv,
@@ -130,7 +131,7 @@ func (p *Platform) discoverAWS(ctx context.Context) []reach.Address {
 	return []reach.Address{{
 		Host:       ipv4,
 		Port:       p.udpPort,
-		Proto:      "udp",
+		Proto:      aether.ProtoNoise.String(),
 		Scope:      reach.ScopePublic,
 		Family:     reach.FamilyIPv4,
 		Source:     reach.SrcIMDS,
@@ -176,7 +177,7 @@ func (p *Platform) discoverGCP(ctx context.Context) []reach.Address {
 	return []reach.Address{{
 		Host:       ip,
 		Port:       p.udpPort,
-		Proto:      "udp",
+		Proto:      aether.ProtoNoise.String(),
 		Scope:      reach.ScopePublic,
 		Family:     reach.FamilyIPv4,
 		Source:     reach.SrcIMDS,
@@ -201,7 +202,7 @@ func (p *Platform) discoverK8s() []reach.Address {
 			out = append(out, reach.Address{
 				Host:       podIP,
 				Port:       p.udpPort,
-				Proto:      "udp",
+				Proto:      aether.ProtoNoise.String(),
 				Scope:      reach.ScopeGroup, // cluster-internal
 				Family:     family,
 				Source:     reach.SrcK8sDownward,
@@ -220,7 +221,7 @@ func (p *Platform) discoverK8s() []reach.Address {
 			out = append(out, reach.Address{
 				Host:       hostIP,
 				Port:       p.udpPort,
-				Proto:      "udp",
+				Proto:      aether.ProtoNoise.String(),
 				Scope:      reach.ScopePublic, // host network often routable
 				Family:     family,
 				Source:     reach.SrcK8sDownward,
