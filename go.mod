@@ -3,10 +3,10 @@ module github.com/bbmumford/reach
 go 1.27.4
 
 require (
-	github.com/ORBTR/aether v0.0.118
-	github.com/bbmumford/ledger v0.1.0
+	github.com/ORBTR/aether v0.4.0
+	github.com/bbmumford/ledger v0.2.0
 	github.com/bbmumford/ratelimit v0.1.0
-	github.com/bbmumford/swarm v0.2.0
+	github.com/bbmumford/swarm v0.6.1
 	github.com/pion/ice/v4 v4.2.1
 	github.com/pion/stun/v3 v3.1.5
 	github.com/pion/turn/v4 v4.1.4
@@ -15,10 +15,7 @@ require (
 )
 
 require (
-	github.com/bbmumford/whisper v0.0.20 // indirect
 	github.com/google/uuid v1.6.0 // indirect
-	github.com/klauspost/cpuid/v2 v2.3.0 // indirect
-	github.com/klauspost/reedsolomon v1.13.3 // indirect
 	github.com/pion/dtls/v3 v3.1.4 // indirect
 	github.com/pion/logging v0.2.4 // indirect
 	github.com/pion/mdns/v2 v2.1.0 // indirect
@@ -26,7 +23,7 @@ require (
 	github.com/pion/transport/v4 v4.0.2 // indirect
 	github.com/wlynxg/anet v0.0.5 // indirect
 	golang.org/x/net v0.64.0 // indirect
-	golang.org/x/sync v0.20.0 // indirect
+	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/time v0.15.0 // indirect
 	google.golang.org/protobuf v1.36.11 // indirect
 )
