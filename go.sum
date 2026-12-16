@@ -1,9 +1,9 @@
 filippo.io/edwards25519 v1.2.0 h1:crnVqOiS4jqYleHd9vaKZ+HKtHfllngJIiOpNpoJsjo=
 filippo.io/edwards25519 v1.2.0/go.mod h1:xzAOLCNug/yB62zG1bQ8uziwrIqIuxhctzJT18Q77mc=
-github.com/ORBTR/aether v0.4.0 h1:fp2Ua0O9tYtqpd0TcdCWfMXQezeG74T+Sdgoz+5CU8U=
-github.com/ORBTR/aether v0.4.0/go.mod h1:rE8cAtYnqTFpblKWL45FLfHculgQeP9tjknUF30XQNE=
-github.com/bbmumford/ledger v0.2.0 h1:gsP2tmMZCRd1ok2jUoKb+KNtPCK9CXYn7NXokrXoevg=
-github.com/bbmumford/ledger v0.2.0/go.mod h1:9ykV5Ut7V0L1H6kMCS5WZtUGmPVpoI7pue9jVyNplLY=
+github.com/ORBTR/aether v0.5.0 h1:DSQ9geOecsWQzqkqAEoTUnsYdbZEElTQa3fi2vxC62Q=
+github.com/ORBTR/aether v0.5.0/go.mod h1:rE8cAtYnqTFpblKWL45FLfHculgQeP9tjknUF30XQNE=
+github.com/bbmumford/ledger v0.3.0 h1:HdkWpkljnSkyawTRtu+7inKVr5FxAlcFUjk7EnNfWT0=
+github.com/bbmumford/ledger v0.3.0/go.mod h1:9ykV5Ut7V0L1H6kMCS5WZtUGmPVpoI7pue9jVyNplLY=
 github.com/bbmumford/ratelimit v0.1.0 h1:fWu+kXUECoqGOmpl1B+F6t4cx6JRQqBIQVlvClDAHEg=
 github.com/bbmumford/ratelimit v0.1.0/go.mod h1:1uuAP51WTZ2g/2k7kdZKg+Yg3btB3TB7AdaCAj/czMQ=
 github.com/bbmumford/swarm v0.6.1 h1:yal9yPw9doECYZl8pnFK7Mw3jQrMlpxO+lEuaejL4DI=

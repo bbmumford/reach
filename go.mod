@@ -3,8 +3,8 @@ module github.com/bbmumford/reach
 go 1.27.4
 
 require (
-	github.com/ORBTR/aether v0.4.0
-	github.com/bbmumford/ledger v0.2.0
+	github.com/ORBTR/aether v0.5.0
+	github.com/bbmumford/ledger v0.3.0
 	github.com/bbmumford/ratelimit v0.1.0
 	github.com/bbmumford/swarm v0.6.1
 	github.com/pion/ice/v4 v4.2.1
