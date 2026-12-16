@@ -47,7 +47,6 @@ func NewPerNodeRateLimiter(cap int, win time.Duration) *PerNodeRateLimiter {
 	// Register refuses only a nil config or an interval that is not positive,
 	// and win is positive here, so its result is dropped.
 	_ = rl.Register(perNodeLimit, &ratelimit.RateLimitConfig{
-		Mode:       ratelimit.ModeTokenBucket,
 		Capacity:   cap,
 		RefillRate: cap,
 		Interval:   win,
