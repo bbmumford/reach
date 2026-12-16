@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.5.0](https://github.com/bbmumford/reach/compare/v0.4.0...v0.5.0) (2026-12-16)
+
+
+### ⚠ BREAKING CHANGES
+
+* Address.Proto values "udp" and "wss" are no longer written or read; "noise" and "ws" replace them.
+
+### Features
+
+* discoverers name each address's transport by its aether protocol, and readers parse it ([73b7f29](https://github.com/bbmumford/reach/commit/73b7f293455ede40af7de5eb10406c187d716762))
+
+
+### Bug Fixes
+
+* reach requires aether v0.5.0 and ledger v0.3.0, which name and dial the TLS and WebSocket addresses it publishes ([1f43286](https://github.com/bbmumford/reach/commit/1f43286ff2f221f87f384a4f609150edd2b8b71a))
+
 ## [0.4.0](https://github.com/bbmumford/reach/compare/v0.3.0...v0.4.0) (2026-12-13)
 
 
