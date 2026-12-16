@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.1](https://github.com/bbmumford/reach/compare/v0.5.0...v0.5.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* NewPerNodeRateLimiter registers its budget without a Mode, so reach builds against a ratelimit that has no such field ([02def77](https://github.com/bbmumford/reach/commit/02def77d632b62f9a331663b7d7c039b7debd226))
+
 ## [0.5.0](https://github.com/bbmumford/reach/compare/v0.4.0...v0.5.0) (2026-12-16)
 
 
