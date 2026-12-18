@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.2](https://github.com/bbmumford/reach/compare/v0.5.1...v0.5.2) (2026-12-18)
+
+
+### Bug Fixes
+
+* reach requires pion/dtls v3.1.14, which refuses signature-scheme confusion and premature session caching, bounds its handshake cache, and limits the CPU an oversized peer RSA key or repeated client certificate verification costs ([3208651](https://github.com/bbmumford/reach/commit/32086519a4439bef9817af03ce5ca60436f6c99d))
+
 ## [0.5.1](https://github.com/bbmumford/reach/compare/v0.5.0...v0.5.1) (2026-12-16)
 
 
